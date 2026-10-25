@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Entorno y datos locales
+.env
+data/
+*.out
+*.err
+body.json
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+
+# Sistema
+.DS_Store
+Thumbs.db

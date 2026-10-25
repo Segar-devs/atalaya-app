@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+
+    # Alias de modelo: el pipeline pide "fast" o "deep", no nombres concretos.
+    model_fast: str = "deepseek-flash"
+    model_deep: str = "deepseek-v4-pro"
+
+    mock_mode: bool = False
+    request_timeout: float = 180.0
+    stream_timeout: float = 300.0
+
+    cors_origins: str = "*"
+    threads_file: str = "data/threads.json"
+
+    # Concurrencia hacia la API (Search permite 100 QPS, Fetch 25 QPS y además
+    # un QPS por dominio; nos quedamos muy por debajo).
+    search_concurrency: int = 5
+    fetch_concurrency: int = 3
+    max_sources: int = 8
+
+    @property
+    def is_mock(self) -> bool:
+        """Sin clave no hay forma de investigar: caemos en modo simulado."""
+        return self.mock_mode or not self.deepseek_api_key.strip()
+
+    @property
+    def origins(self) -> list[str]:
+        raw = self.cors_origins.strip()
+        if raw == "*":
+            return ["*"]
+        return [item.strip() for item in raw.split(",") if item.strip()]
+
+    @property
+    def threads_path(self) -> Path | None:
+        return Path(self.threads_file) if self.threads_file.strip() else None
+
+
+def get_settings() -> Settings:
+    return Settings()
