@@ -16,6 +16,17 @@ log = logging.getLogger("atalaya.deepseek")
 class DeepSeekError(RuntimeError):
     """Error de la API de DeepSeek con contexto suficiente para depurar."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.retryable = retryable
+
 
 def parse_json_object(raw: str) -> dict[str, Any]:
     """Extrae el primer objeto JSON de una respuesta, aunque venga con fences."""
@@ -39,8 +50,13 @@ def parse_json_object(raw: str) -> dict[str, Any]:
 class DeepSeekClient:
     """Cliente mínimo de la API de DeepSeek (chat + search + fetch)."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         self.settings = settings
+        self._transport = transport
         self._headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key.strip()}",
             "Content-Type": "application/json",
@@ -54,19 +70,24 @@ class DeepSeekClient:
 
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         url = f"{self.settings.deepseek_base_url.rstrip('/')}{path}"
-        delay = 0.6
+        delay = self.settings.retry_base_delay
         last_error: Exception | None = None
         for attempt in range(4):
             try:
-                async with httpx.AsyncClient(timeout=self.settings.request_timeout) as client:
+                async with httpx.AsyncClient(
+                    timeout=self.settings.request_timeout, transport=self._transport
+                ) as client:
                     response = await client.post(url, json=payload, headers=self._headers)
                 if response.status_code in {408, 429} or response.status_code >= 500:
                     last_error = DeepSeekError(
-                        f"{path} {response.status_code}: {response.text[:200]}"
+                        f"{path} {response.status_code}: {response.text[:200]}",
+                        status=response.status_code,
+                        retryable=True,
                     )
                 elif response.status_code >= 400:
                     raise DeepSeekError(
-                        f"{path} {response.status_code}: {response.text[:300]}"
+                        f"{path} {response.status_code}: {response.text[:300]}",
+                        status=response.status_code,
                     )
                 else:
                     return response.json()
@@ -77,7 +98,9 @@ class DeepSeekClient:
                 log.warning("%s falló (intento %s/4), reintento en %.1fs", path, attempt + 1, wait)
                 await asyncio.sleep(wait)
                 delay *= 2
-        raise DeepSeekError(f"{path} sin respuesta tras reintentos: {last_error}")
+        raise DeepSeekError(
+            f"{path} sin respuesta tras reintentos: {last_error}", retryable=True
+        )
 
     # --------------------------------------------------------------- tools
     async def search(
@@ -191,37 +214,63 @@ class DeepSeekClient:
         timeout = httpx.Timeout(
             connect=15.0, read=self.settings.stream_timeout, write=30.0, pool=15.0
         )
-        async with (
-            httpx.AsyncClient(timeout=timeout) as client,
-            client.stream("POST", url, json=payload, headers=self._headers) as response,
-        ):
-            if response.status_code >= 400:
-                body = (await response.aread()).decode("utf-8", "ignore")
-                raise DeepSeekError(
-                    f"stream {response.status_code}: {body[:300]}"
-                )
-            async for line in response.aiter_lines():
-                if not line or not line.startswith("data:"):
-                    continue
-                chunk = line[5:].strip()
-                if not chunk or chunk == "[DONE]":
-                    continue
-                try:
-                    parsed = json.loads(chunk)
-                except json.JSONDecodeError:
-                    continue
-                if isinstance(parsed, dict) and parsed.get("error"):
-                    raise DeepSeekError(f"error en el stream: {parsed['error']}")
-                choices = parsed.get("choices") or []
-                if not choices:
-                    continue
-                finish = choices[0].get("finish_reason")
-                if finish:
-                    yield ("finish", str(finish))
-                delta = choices[0].get("delta") or {}
-                text = delta.get("content")
-                if text:
-                    yield ("text", str(text))
-                reasoning = delta.get("reasoning_content")
-                if reasoning:
-                    yield ("reasoning", str(reasoning))
+        last_error: Exception | None = None
+        for attempt in range(3):
+            emitted = False
+            try:
+                async with (
+                    httpx.AsyncClient(timeout=timeout, transport=self._transport) as client,
+                    client.stream("POST", url, json=payload, headers=self._headers) as response,
+                ):
+                    if response.status_code >= 400:
+                        body = (await response.aread()).decode("utf-8", "ignore")
+                        raise DeepSeekError(
+                            f"stream {response.status_code}: {body[:300]}",
+                            status=response.status_code,
+                            retryable=(
+                                response.status_code in {408, 429}
+                                or response.status_code >= 500
+                            ),
+                        )
+                    async for line in response.aiter_lines():
+                        if not line or not line.startswith("data:"):
+                            continue
+                        chunk = line[5:].strip()
+                        if not chunk or chunk == "[DONE]":
+                            continue
+                        try:
+                            parsed = json.loads(chunk)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(parsed, dict) and parsed.get("error"):
+                            raise DeepSeekError(f"error en el stream: {parsed['error']}")
+                        choices = parsed.get("choices") or []
+                        if not choices:
+                            continue
+                        finish = choices[0].get("finish_reason")
+                        if finish:
+                            yield ("finish", str(finish))
+                        delta = choices[0].get("delta") or {}
+                        text = delta.get("content")
+                        if text:
+                            emitted = True
+                            yield ("text", str(text))
+                        reasoning = delta.get("reasoning_content")
+                        if reasoning:
+                            emitted = True
+                            yield ("reasoning", str(reasoning))
+                return
+            except DeepSeekError as exc:
+                if emitted or not exc.retryable or attempt == 2:
+                    raise
+                last_error = exc
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if emitted or attempt == 2:
+                    raise DeepSeekError(
+                        f"conexión interrumpida con DeepSeek: {exc}", retryable=True
+                    ) from exc
+                last_error = exc
+            await asyncio.sleep(self.settings.retry_base_delay * (2**attempt) + 0.01)
+        raise DeepSeekError(
+            f"stream sin respuesta tras reintentos: {last_error}", retryable=True
+        )

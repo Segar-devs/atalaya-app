@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -12,14 +11,6 @@ from ..contracts import ResearchPlan, ResearchRequest, Source
 from ..policies import DEFAULT_DENY_DOMAINS, ModePolicy
 
 log = logging.getLogger("atalaya.retriever")
-
-
-@dataclass
-class RetrievalOutcome:
-    sources: list[Source] = field(default_factory=list)
-    searches: int = 0
-    fetches: int = 0
-    notes: list[str] = field(default_factory=list)
 
 
 def _canonical(url: str) -> str:
@@ -206,17 +197,3 @@ async def read_missing(
     updated = await asyncio.gather(*(read(s) for s in candidates))
     replacements = {s.url: s for s in updated}
     return [replacements.get(s.url, s) for s in sources], len(candidates)
-
-
-async def retrieve(
-    client, plan: ResearchPlan, request: ResearchRequest, policy: ModePolicy
-) -> RetrievalOutcome:
-    raw, searches = await search_all(client, plan, request, policy)
-    selected = select_sources(raw, request, policy)
-    if not selected:
-        return RetrievalOutcome(sources=[], searches=searches, notes=["sin resultados utilizables"])
-    read, fetches = await read_missing(client, selected, policy)
-    usable = [s for s in read if s.body]
-    for index, source in enumerate(usable, start=1):
-        source.n = index
-    return RetrievalOutcome(sources=usable, searches=searches, fetches=fetches)

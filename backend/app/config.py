@@ -2,12 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
     )
 
     deepseek_api_key: str = ""
@@ -20,6 +24,17 @@ class Settings(BaseSettings):
     mock_mode: bool = False
     request_timeout: float = 180.0
     stream_timeout: float = 300.0
+    retry_base_delay: float = 0.6
+
+    # Seguridad: token único que debe enviar la app.
+    api_token: str = Field(
+        default="",
+        validation_alias=AliasChoices("ATALAYA_TOKEN", "API_TOKEN"),
+    )
+
+    # Protección de coste (una investigación = varias llamadas al modelo).
+    max_concurrent_research: int = 2
+    rate_limit_per_minute: int = 8
 
     cors_origins: str = "*"
     threads_file: str = "data/threads.json"
@@ -34,6 +49,10 @@ class Settings(BaseSettings):
     def is_mock(self) -> bool:
         """Sin clave no hay forma de investigar: caemos en modo simulado."""
         return self.mock_mode or not self.deepseek_api_key.strip()
+
+    @property
+    def auth_required(self) -> bool:
+        return bool(self.api_token.strip())
 
     @property
     def origins(self) -> list[str]:

@@ -126,6 +126,31 @@ POLICIES: dict[Mode, ModePolicy] = {
 }
 
 
+# Metadatos para la app: etiquetas, descripción y latencia típica medida.
+MODE_META: dict[Mode, dict[str, object]] = {
+    "quick": {
+        "label": "Rápido",
+        "summary": "Una búsqueda directa. Sin verificación: para datos simples.",
+        "seconds": [7, 10],
+    },
+    "deep": {
+        "label": "Profundo",
+        "summary": "Varias búsquedas, lectura de fuentes y verificación de cada afirmación.",
+        "seconds": [30, 50],
+    },
+    "academic": {
+        "label": "Académico",
+        "summary": "Solo literatura científica y editoriales (arXiv, Nature, PubMed…).",
+        "seconds": [45, 60],
+    },
+    "news": {
+        "label": "Noticias",
+        "summary": "Últimos 7 días, centrado en hechos recientes.",
+        "seconds": [10, 20],
+    },
+}
+
+
 # Dominios que nunca son buena evidencia para una investigación, salvo que el
 # usuario los pida explícitamente.
 DEFAULT_DENY_DOMAINS = {

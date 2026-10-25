@@ -68,6 +68,13 @@ async def audit_answer(
         verdict = data.get("verdict")
         if verdict not in {"pass", "repair", "abstain"}:
             verdict = "repair" if claims else "pass"
+        # Coherencia: nunca aceptar un "pass" con varias afirmaciones sin respaldo,
+        # ni un "repair" sin nada que reparar. Evita abortar la auditoría entera.
+        bad = [claim for claim in claims if claim.severity != "ok"]
+        if verdict == "pass" and len(bad) >= 2:
+            verdict = "repair"
+        elif verdict == "repair" and not bad:
+            verdict = "pass"
         return AuditResult(
             verdict=verdict,
             unsupported=claims[:20],

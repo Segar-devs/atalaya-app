@@ -8,9 +8,10 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 
 | Componente | Estado |
 |---|---|
-| Backend (FastAPI) | ✅ Completo, con modo simulado y 25 tests |
+| Backend (FastAPI) | ✅ Completo, endurecido y con 46 tests |
 | Motor de investigación | ✅ Planificar → Buscar → Leer → Redactar → Verificar → Entregar |
 | Contratos y verificación | ✅ 6 contratos + abstención |
+| Seguridad y límites | ✅ Token, concurrencia, frecuencia, errores tipados |
 | App móvil (Expo/Android) | ⏳ Siguiente fase |
 
 ## Estructura
@@ -26,7 +27,8 @@ atalaya/
 │   │   └── api/              endpoints SSE, sync, hilos
 │   └── tests/
 └── docs/
-    └── arquitectura.md       la doctrina, contrato por contrato
+    ├── arquitectura.md       la doctrina, contrato por contrato
+    └── api.md                contrato de API para la app móvil
 ```
 
 ## Arrancar
@@ -34,16 +36,18 @@ atalaya/
 ```powershell
 cd backend
 uv sync
-Copy-Item .env.example .env        # sin clave -> modo simulado
+Copy-Item .env.example .env        # completa DEEPSEEK_API_KEY y ATALAYA_TOKEN
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 - `GET  /api/health` → modo actual (`mock` o `live`)
+- `GET  /api/config` → modos y límites para la UI
 - `POST /api/research` → investigación con streaming SSE
 - `POST /api/research/sync` → misma investigación, respuesta completa
 - `GET  /api/threads/{id}` → hilo con turnos verificados
 
-Con la clave en `backend/.env` (`DEEPSEEK_API_KEY=...`) pasa a modo real sin tocar código. La clave nunca vive en la app móvil.
+Con `ATALAYA_TOKEN` definido, toda petición debe llevar `X-Atalaya-Token`. La clave de
+DeepSeek nunca vive en la app móvil: el teléfono solo habla con este backend.
 
 ## Roadmap
 

@@ -44,7 +44,7 @@ async def build_plan(
 ) -> ResearchPlan:
     """Contrato 2: plan de investigación validado."""
     if not policy.plan_with_llm:
-        return _single_query_plan(request, policy)
+        return _single_query_plan(request, policy, simplified=False)
 
     messages = [
         {"role": "system", "content": prompts.PLANNER_SYSTEM},
@@ -91,11 +91,17 @@ async def build_plan(
 
 
 def _single_query_plan(
-    request: ResearchRequest, policy: ModePolicy, reason: str = ""
+    request: ResearchRequest,
+    policy: ModePolicy,
+    reason: str = "",
+    *,
+    simplified: bool = True,
 ) -> ResearchPlan:
-    caveats = ["plan simplificado: una sola búsqueda directa"]
-    if reason:
-        caveats.append(f"motivo: {reason[:120]}")
+    caveats: list[str] = []
+    if simplified:
+        caveats.append("plan simplificado: una sola búsqueda directa")
+        if reason:
+            caveats.append(f"motivo: {reason[:120]}")
     return ResearchPlan(
         intent=request.question,
         language=request.language,
@@ -107,7 +113,7 @@ def _single_query_plan(
             )
         ],
         caveats=caveats,
-        simplified=True,
+        simplified=simplified,
     )
 
 
@@ -127,5 +133,9 @@ def _decorate(query: str, policy: ModePolicy, request: ResearchRequest) -> str:
 
     if not suffix:
         return base[:128]
-    room = 128 - len(suffix) - 1
-    return (base[: max(10, room)] + suffix)[:128]
+    # Recortar primero el sufijo si es enorme: perder el último filtro es mejor
+    # que perder el final de la consulta por truncamiento ciego.
+    if len(suffix) > 116:
+        suffix = suffix[:116].rsplit(" ", 1)[0]
+    room = max(10, 128 - len(suffix) - 1)
+    return (base[:room] + suffix)[:128]

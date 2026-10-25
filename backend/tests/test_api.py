@@ -9,24 +9,62 @@ from app.config import Settings
 from app.main import create_app
 
 
-@pytest.fixture()
-def app():
-    return create_app(Settings(mock_mode=True, threads_file="", deepseek_api_key=""))
-
-
-@pytest.fixture()
-async def client(app):
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://atalaya.test") as c:
-        yield c
-
-
-async def test_health_reports_mock_mode(client) -> None:
-    response = await client.get("/api/health")
+async def test_health_is_public_and_reports_mode(anon_client) -> None:
+    response = await anon_client.get("/api/health")
     assert response.status_code == 200
     body = response.json()
-    assert body["mode"] == "mock"
     assert body["status"] == "ok"
+    assert body["mode"] == "mock"
+    assert body["auth_required"] is True
+
+
+async def test_config_describes_modes_for_the_app(anon_client) -> None:
+    response = await anon_client.get("/api/config")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["limits"]["max_question_chars"] == 500
+    assert body["citation_pattern"] == r"\[(\d{1,2})\]"
+    modes = {mode["id"] for mode in body["modes"]}
+    assert modes == {"quick", "deep", "academic", "news"}
+    assert all("label" in mode and "typical_seconds" in mode for mode in body["modes"])
+
+
+async def test_research_requires_token(anon_client) -> None:
+    response = await anon_client.post(
+        "/api/research/sync", json={"question": "¿Qué es RAG?", "mode": "quick"}
+    )
+    assert response.status_code == 401
+    error = response.json()["error"]
+    assert error["code"] == "unauthorized"
+    assert error["retryable"] is False
+
+
+async def test_research_rejects_wrong_token(anon_client) -> None:
+    response = await anon_client.post(
+        "/api/research/sync",
+        json={"question": "¿Qué es RAG?", "mode": "quick"},
+        headers={"X-Atalaya-Token": "otro-token"},
+    )
+    assert response.status_code == 401
+
+
+async def test_bearer_token_is_accepted(anon_client) -> None:
+    response = await anon_client.get(
+        "/api/threads", headers={"Authorization": "Bearer test-token"}
+    )
+    assert response.status_code == 200
+
+
+async def test_validation_error_has_stable_shape(anon_client) -> None:
+    response = await anon_client.post(
+        "/api/research/sync",
+        json={"question": "x"},
+        headers={"X-Atalaya-Token": "test-token"},
+    )
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "invalid_request"
+    assert error["fields"][0]["field"] == "question"
 
 
 async def test_sync_research_returns_contract_result(client) -> None:
@@ -57,7 +95,9 @@ async def test_thread_endpoints_roundtrip(client) -> None:
 
     deleted = await client.delete(f"/api/threads/{thread_id}")
     assert deleted.status_code == 200
-    assert (await client.get(f"/api/threads/{thread_id}")).status_code == 404
+    missing = await client.get(f"/api/threads/{thread_id}")
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "not_found"
 
 
 async def test_research_streams_sse_until_done(client) -> None:
@@ -67,6 +107,7 @@ async def test_research_streams_sse_until_done(client) -> None:
     ) as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
+        assert response.headers["x-request-id"]
         async for line in response.aiter_lines():
             if not line.startswith("data:"):
                 continue
@@ -79,6 +120,49 @@ async def test_research_streams_sse_until_done(client) -> None:
     assert any(e["type"] == "delta" for e in events)
 
 
-async def test_invalid_request_is_rejected(client) -> None:
-    response = await client.post("/api/research/sync", json={"question": "x"})
-    assert response.status_code == 422
+async def test_rate_limit_returns_429_with_code() -> None:
+    settings = Settings(
+        mock_mode=True,
+        threads_file="",
+        deepseek_api_key="",
+        api_token="",
+        rate_limit_per_minute=1,
+        max_concurrent_research=1,
+    )
+    app = create_app(settings)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://atalaya.test") as c:
+        first = await c.post(
+            "/api/research/sync", json={"question": "¿Qué es RAG?", "mode": "quick"}
+        )
+        assert first.status_code == 200
+        second = await c.post(
+            "/api/research/sync", json={"question": "¿Qué es RAG?", "mode": "quick"}
+        )
+        assert second.status_code == 429
+        assert second.json()["error"]["code"] == "rate_limited"
+        assert second.json()["error"]["retryable"] is True
+
+
+async def test_open_mode_when_no_token_configured() -> None:
+    settings = Settings(
+        mock_mode=True, threads_file="", deepseek_api_key="", api_token=""
+    )
+    app = create_app(settings)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://atalaya.test") as c:
+        response = await c.post(
+            "/api/research/sync", json={"question": "¿Qué es RAG?", "mode": "quick"}
+        )
+        assert response.status_code == 200
+
+
+@pytest.mark.parametrize("mode", ["quick", "deep"])
+async def test_modes_end_to_end(client, mode: str) -> None:
+    response = await client.post(
+        "/api/research/sync", json={"question": "¿Qué es RAG?", "mode": mode}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mode"] == mode
+    assert body["answer"]["citations"]

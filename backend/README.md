@@ -7,26 +7,54 @@ Planifica, busca, lee, redacta, verifica y —si no hay respaldo— se abstiene.
 Planificar → Buscar → Leer → Redactar → Verificar → (Reparar) → Entregar
 ```
 
-## Arranque rápido (modo simulado, sin API key)
+## Arranque rápido
 
 ```powershell
 cd backend
 uv sync
 Copy-Item .env.example .env
+# edita .env: DEEPSEEK_API_KEY y ATALAYA_TOKEN
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 - Salud: http://localhost:8000/api/health
-- Docs: http://localhost:8000/docs
-- Prueba: `curl -X POST http://localhost:8000/api/research/sync -H "Content-Type: application/json" -d '{\"question\":\"¿Cómo funciona Perplexity?\",\"mode\":\"deep\"}'`
+- Config para la app: http://localhost:8000/api/config
+- Docs interactivas: http://localhost:8000/docs
+- Contrato completo para el frontend: [`../docs/api.md`](../docs/api.md)
 
-## Modo real
+Sin `DEEPSEEK_API_KEY` arranca en **modo simulado** (respuestas de ejemplo, coste cero).
+Sin `ATALAYA_TOKEN` queda **abierto** y avisa en el log: úsalo solo en desarrollo.
 
-1. Crea la clave en https://platform.deepseek.com/api_keys y recarga saldo.
-2. Pega la clave en `backend/.env` → `DEEPSEEK_API_KEY=...`
-3. Reinicia el servidor. `/api/health` debe responder `"mode": "live"`.
+## Seguridad
 
-La clave **nunca** va en la app móvil. El teléfono habla solo con este backend.
+| Medida | Detalle |
+|---|---|
+| Token compartido | `X-Atalaya-Token` o `Authorization: Bearer`. Comparación en tiempo constante |
+| Límite de concurrencia | 2 investigaciones a la vez (`MAX_CONCURRENT_RESEARCH`) |
+| Límite por minuto | 8 investigaciones/min (`RATE_LIMIT_PER_MINUTE`) → HTTP 429 |
+| Errores sin fugas | Códigos estables; nunca se devuelve el cuerpo crudo del proveedor |
+| Logs | Se registra el hash de la pregunta, no su texto |
+
+⚠️ El limitador vive **en el proceso**. No ejecutes `--workers > 1` sin moverlo a Redis
+o a un proxy delante.
+
+## Endpoints
+
+| Método | Ruta | Token | Devuelve |
+|---|---|---|---|
+| GET | `/api/health` | no | estado, modo, token requerido |
+| GET | `/api/config` | no | modos, límites, formato de citas |
+| POST | `/api/research` | sí | SSE con la investigación |
+| POST | `/api/research/sync` | sí | resultado completo |
+| GET | `/api/threads` | sí | resumen de hilos |
+| GET | `/api/threads/{id}` | sí | hilo completo |
+| DELETE | `/api/threads/{id}` | sí | borra el hilo |
+
+Formato de error único:
+
+```json
+{"error": {"code": "rate_limited", "message": "…", "retryable": true}}
+```
 
 ## Contratos
 
@@ -39,12 +67,12 @@ La clave **nunca** va en la app móvil. El teléfono habla solo con este backend
 | 5 | `AuditResult` | `pass` / `repair` / `abstain` coherente con las afirmaciones |
 | 6 | `ResearchResult` | Entrega solo lo verificado, con confianza y limitaciones |
 
-Invariantes del orquestador: sin evidencia mínima → abstención; veredicto `abstain` →
-se descarta el borrador; en el hilo solo se guardan respuestas verificadas.
+Invariantes: sin evidencia mínima → abstención; veredicto `abstain` → se descarta el
+borrador; en el hilo solo se guardan respuestas verificadas.
 
-## Modos (orquestación por dominio)
+## Modos
 
-| Modo | Consultas | Fuentes | Modelo | Verificación | Latencia típica |
+| Modo | Consultas | Fuentes | Modelo | Verificación | Latencia real |
 |---|---|---|---|---|---|
 | `quick` | 1 directa | 4 | flash | no | 7–10 s |
 | `deep` | 2–4 | 8 | flash + thinking | sí + reparación | 30–50 s |
@@ -53,24 +81,17 @@ se descarta el borrador; en el hilo solo se guardan respuestas verificadas.
 
 ## SSE
 
-`POST /api/research` devuelve `text/event-stream`. Cada línea es `data: {json}`:
-
-| Evento | Contenido |
-|---|---|
-| `stage` | `planning`, `searching`, `reading`, `writing`, `verifying`, `repairing`, `abstaining` |
-| `plan` | intención y consultas usadas |
-| `sources` | fuentes numeradas (sin contenido completo) |
-| `delta` | fragmento de respuesta |
-| `thinking` | progreso del razonamiento (solo caracteres, sin CoT) |
-| `reset` | el cliente debe limpiar el texto acumulado (reparación o abstención) |
-| `audit` | veredicto y afirmaciones no respaldadas |
-| `done` | `ResearchResult` completo |
-| `error` | mensaje |
+Eventos: `stage`, `plan`, `sources`, `delta`, `thinking`, `reset`, `audit`, `done`,
+`error`. Hay comentarios `: ping` cada 15 s que el cliente debe ignorar.
+Detalle completo en [`../docs/api.md`](../docs/api.md).
 
 ## Tests
 
 ```powershell
-uv run pytest -q
+uv run pytest -q          # 46 tests
+uv run ruff check .
 ```
 
-Cubren contratos, abstención, hilos, SEO y el pipeline completo en modo simulado.
+Cubren contratos, abstención, hilos, autenticación, límites, formato de errores y el
+cliente de DeepSeek contra un transporte HTTP simulado (incluidos reintentos, 401/402/429
+y streaming).

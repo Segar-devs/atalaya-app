@@ -8,6 +8,8 @@ en ese caso se envía una abstención honesta.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -255,6 +257,7 @@ class Orchestrator:
             mode=request.mode,
             confidence=answer.confidence,
         )
+        _log_metrics(result, audit, plan, sources, usage, abstained=False)
         yield {"type": "done", "result": _result_payload(result)}
 
     # ------------------------------------------------------------- helpers
@@ -351,6 +354,7 @@ class Orchestrator:
             mode=request.mode,
             confidence=answer.confidence,
         )
+        _log_metrics(result, result.audit, plan, sources, usage, abstained=True)
         yield {"type": "done", "result": _result_payload(result)}
 
 
@@ -366,3 +370,35 @@ def _result_payload(result: ResearchResult) -> dict:
         source.model_dump(mode="json", exclude={"content"}) for source in result.sources
     ]
     return data
+
+
+def _log_metrics(
+    result: ResearchResult,
+    audit: AuditResult | None,
+    plan: ResearchPlan,
+    sources: list[Source],
+    usage: Usage,
+    *,
+    abstained: bool,
+) -> None:
+    """Una línea JSON por investigación: la base de las futuras evals.
+
+    No se registra la pregunta en claro (privacidad), solo su hash.
+    """
+    payload = {
+        "event": "research_done",
+        "q_hash": hashlib.sha256(result.question.encode("utf-8")).hexdigest()[:12],
+        "mode": result.mode,
+        "ms": result.elapsed_ms,
+        "sources": len(sources),
+        "citations": len(result.answer.citations),
+        "audit": audit.verdict if audit else "none",
+        "confidence": result.answer.confidence,
+        "searches": usage.searches,
+        "fetches": usage.fetches,
+        "llm_calls": usage.llm_calls,
+        "cost_usd": usage.estimated_cost_usd,
+        "simplified": plan.simplified,
+        "abstained": abstained,
+    }
+    log.info("METRICS %s", json.dumps(payload, ensure_ascii=False))

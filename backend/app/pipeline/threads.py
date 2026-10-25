@@ -40,7 +40,7 @@ class ThreadStore:
         self.path = path
         self.max_threads = max_threads
         self._threads: dict[str, Thread] = {}
-        self._lock = threading.Lock()
+        self._mutex = threading.RLock()
         self._load()
 
     # ------------------------------------------------------------------ IO
@@ -59,7 +59,7 @@ class ThreadStore:
     def _save(self) -> None:
         if not self.path:
             return
-        with self._lock:
+        with self._mutex:
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 ordered = sorted(
@@ -82,13 +82,14 @@ class ThreadStore:
         return self._threads.get(thread_id)
 
     def ensure(self, thread_id: str | None) -> Thread:
-        thread = self.get(thread_id)
-        if thread:
+        with self._mutex:
+            thread = self.get(thread_id)
+            if thread:
+                return thread
+            thread = Thread(id=thread_id or self.new_id())
+            self._threads[thread.id] = thread
+            self._prune()
             return thread
-        thread = Thread(id=thread_id or self.new_id())
-        self._threads[thread.id] = thread
-        self._prune()
-        return thread
 
     def append(
         self,
@@ -101,18 +102,19 @@ class ThreadStore:
         confidence: str,
     ) -> Thread:
         thread = self.ensure(thread_id)
-        thread.turns.append(
-            Turn(
-                question=question,
-                answer=answer,
-                citations=citations,
-                mode=mode,
-                confidence=confidence,
+        with self._mutex:
+            thread.turns.append(
+                Turn(
+                    question=question,
+                    answer=answer,
+                    citations=citations,
+                    mode=mode,
+                    confidence=confidence,
+                )
             )
-        )
-        thread.updated_at = datetime.now(UTC)
-        self._prune()
-        self._save()
+            thread.updated_at = datetime.now(UTC)
+            self._prune()
+            self._save()
         return thread
 
     def context(self, thread_id: str | None, limit: int = 2) -> str:
@@ -128,14 +130,18 @@ class ThreadStore:
         return "\n".join(lines)
 
     def list_recent(self, limit: int = 30) -> list[Thread]:
-        ordered = sorted(self._threads.values(), key=lambda t: t.updated_at, reverse=True)
-        return ordered[:limit]
+        with self._mutex:
+            ordered = sorted(
+                self._threads.values(), key=lambda t: t.updated_at, reverse=True
+            )
+            return ordered[:limit]
 
     def delete(self, thread_id: str) -> bool:
-        existed = self._threads.pop(thread_id, None) is not None
-        if existed:
-            self._save()
-        return existed
+        with self._mutex:
+            existed = self._threads.pop(thread_id, None) is not None
+            if existed:
+                self._save()
+            return existed
 
     def _prune(self) -> None:
         if len(self._threads) <= self.max_threads:

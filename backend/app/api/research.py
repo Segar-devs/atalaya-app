@@ -5,12 +5,16 @@ import contextlib
 import json
 import logging
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from .. import __version__
 from ..contracts import ResearchRequest
+from ..errors import AppError, from_exception
+from ..limiter import RateLimiter
 from ..pipeline.threads import Thread
+from ..policies import MODE_META, POLICIES
+from .security import require_token
 
 log = logging.getLogger("atalaya.api")
 router = APIRouter(prefix="/api")
@@ -21,24 +25,66 @@ SSE_HEADERS = {
     "X-Accel-Buffering": "no",
 }
 
-
+# --------------------------------------------------------------------------
+# Público
+# --------------------------------------------------------------------------
 @router.get("/health")
 async def health(request: Request) -> dict:
     settings = request.app.state.settings
+    limiter: RateLimiter = request.app.state.limiter
     return {
         "status": "ok",
         "version": __version__,
         "mode": "mock" if settings.is_mock else "live",
+        "auth_required": settings.auth_required,
         "model_fast": settings.model_fast if not settings.is_mock else "mock-fast",
         "model_deep": settings.model_deep if not settings.is_mock else "mock-deep",
+        "active_research": limiter.active,
     }
 
 
-@router.post("/research")
+@router.get("/config")
+async def config(request: Request) -> dict:
+    """Todo lo que la app necesita para construir su UI sin valores mágicos."""
+    settings = request.app.state.settings
+    return {
+        "version": __version__,
+        "mode": "mock" if settings.is_mock else "live",
+        "auth_required": settings.auth_required,
+        "limits": {
+            "max_question_chars": 500,
+            "max_concurrent": settings.max_concurrent_research,
+            "rate_limit_per_minute": settings.rate_limit_per_minute,
+        },
+        "citation_pattern": r"\[(\d{1,2})\]",
+        "default_language": "es",
+        "languages": ["es", "en"],
+        "modes": [
+            {
+                "id": mode,
+                "label": MODE_META[mode]["label"],
+                "summary": MODE_META[mode]["summary"],
+                "audited": POLICIES[mode].audit,
+                "typical_seconds": MODE_META[mode]["seconds"],
+                "min_sources": POLICIES[mode].min_sources,
+            }
+            for mode in ("quick", "deep", "academic", "news")
+        ],
+    }
+
+
+# --------------------------------------------------------------------------
+# Protegido por token
+# --------------------------------------------------------------------------
+@router.post("/research", dependencies=[Depends(require_token)])
 async def research(payload: ResearchRequest, request: Request) -> StreamingResponse:
-    """Investigación con streaming SSE. Eventos: stage, plan, sources, delta,
-    thinking, reset, audit, done, error."""
+    """Investigación con streaming SSE.
+
+    Eventos: stage, plan, sources, delta, thinking, reset, audit, done, error.
+    """
     orchestrator = request.app.state.orchestrator
+    limiter: RateLimiter = request.app.state.limiter
+    await limiter.acquire()  # si no hay cupo: 429 antes de abrir el stream
 
     async def event_stream():
         queue: asyncio.Queue[dict | None] = asyncio.Queue()
@@ -50,8 +96,9 @@ async def research(payload: ResearchRequest, request: Request) -> StreamingRespo
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                log.exception("fallo en el pipeline")
-                await queue.put({"type": "error", "message": str(exc)[:400]})
+                error = from_exception(exc)
+                log.exception("fallo en el pipeline (%s)", error.code.value)
+                await queue.put(error.to_event())
             finally:
                 await queue.put(None)
 
@@ -70,34 +117,39 @@ async def research(payload: ResearchRequest, request: Request) -> StreamingRespo
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
+            limiter.release()
 
     return StreamingResponse(
         event_stream(), media_type="text/event-stream", headers=SSE_HEADERS
     )
 
 
-@router.post("/research/sync")
+@router.post("/research/sync", dependencies=[Depends(require_token)])
 async def research_sync(payload: ResearchRequest, request: Request) -> dict:
     """Misma investigación sin streaming. Útil para curl, tests y depuración."""
     orchestrator = request.app.state.orchestrator
+    limiter: RateLimiter = request.app.state.limiter
     final: dict | None = None
-    try:
-        async for event in orchestrator.run(payload):
-            if event.get("type") == "done":
-                final = event["result"]
-            elif event.get("type") == "error":
-                raise HTTPException(status_code=502, detail=event.get("message"))
-    except HTTPException:
-        raise
-    except Exception as exc:
-        log.exception("fallo en /research/sync")
-        raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
+    async with limiter.slot():
+        try:
+            async for event in orchestrator.run(payload):
+                if event.get("type") == "done":
+                    final = event["result"]
+                elif event.get("type") == "error":
+                    raise AppError(
+                        event.get("code", "pipeline_error"),
+                        event.get("message", "el pipeline falló"),
+                    )
+        except AppError:
+            raise
+        except Exception as exc:
+            raise from_exception(exc) from exc
     if final is None:
         raise HTTPException(status_code=502, detail="el pipeline no produjo resultado")
     return final
 
 
-@router.get("/threads")
+@router.get("/threads", dependencies=[Depends(require_token)])
 async def list_threads(request: Request, limit: int = 30) -> dict:
     store = request.app.state.threads
     threads: list[Thread] = store.list_recent(limit=max(1, min(100, limit)))
@@ -108,23 +160,24 @@ async def list_threads(request: Request, limit: int = 30) -> dict:
                 "updated_at": thread.updated_at.isoformat(),
                 "turns": len(thread.turns),
                 "last_question": thread.turns[-1].question if thread.turns else "",
+                "last_confidence": thread.turns[-1].confidence if thread.turns else "",
             }
             for thread in threads
         ]
     }
 
 
-@router.get("/threads/{thread_id}")
+@router.get("/threads/{thread_id}", dependencies=[Depends(require_token)])
 async def get_thread(thread_id: str, request: Request) -> dict:
     thread = request.app.state.threads.get(thread_id)
     if not thread:
-        raise HTTPException(status_code=404, detail="hilo no encontrado")
+        raise AppError("not_found", "hilo no encontrado", status=404)
     return thread.model_dump(mode="json")
 
 
-@router.delete("/threads/{thread_id}")
+@router.delete("/threads/{thread_id}", dependencies=[Depends(require_token)])
 async def delete_thread(thread_id: str, request: Request) -> dict:
     deleted = request.app.state.threads.delete(thread_id)
     if not deleted:
-        raise HTTPException(status_code=404, detail="hilo no encontrado")
+        raise AppError("not_found", "hilo no encontrado", status=404)
     return {"deleted": True, "thread_id": thread_id}
