@@ -59,7 +59,7 @@ class ResearchRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
     mode: Mode = "deep"
     thread_id: str | None = Field(default=None, max_length=64)
-    language: str = Field(default="es", pattern=r"^[a-z]{2}$")
+    language: Literal["es", "en"] = "es"
     domains_allow: list[str] = Field(default_factory=list, max_length=20)
     domains_deny: list[str] = Field(default_factory=list, max_length=20)
     after: str | None = Field(default=None, pattern=r"^\d{4}(-\d{2}(-\d{2})?)?$")
@@ -257,6 +257,8 @@ class ResearchResult(BaseModel):
     audit: AuditResult | None = None
     usage: Usage = Field(default_factory=Usage)
     elapsed_ms: int = 0
+    cached: bool = False
+    cache_age_seconds: int | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

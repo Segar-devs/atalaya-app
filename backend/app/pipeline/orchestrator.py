@@ -14,6 +14,7 @@ import logging
 import time
 from collections.abc import AsyncIterator
 
+from ..cache import ResultCache
 from ..config import Settings
 from ..contracts import (
     AuditResult,
@@ -33,7 +34,7 @@ from .auditor import audit_answer, make_followups
 from .planner import build_plan
 from .retriever import read_missing, search_all, select_sources
 from .synthesizer import build_messages, build_repair_messages, stream_draft
-from .threads import ThreadStore
+from .threads import Thread, ThreadStore
 
 log = logging.getLogger("atalaya.orchestrator")
 
@@ -68,6 +69,10 @@ class Orchestrator:
         self.client = client
         self.settings = settings
         self.threads = threads
+        self.cache = ResultCache(
+            ttl_seconds=settings.cache_ttl_seconds,
+            max_entries=settings.cache_max_entries,
+        )
 
     # ------------------------------------------------------------------ run
     async def run(self, request: ResearchRequest) -> AsyncIterator[dict]:
@@ -76,6 +81,24 @@ class Orchestrator:
         usage = Usage()
         history = self.threads.context(request.thread_id)
         thread = self.threads.ensure(request.thread_id)
+
+        cache_key = ResultCache.make_key(
+            request.question.lower(),
+            request.mode,
+            request.language,
+            sorted(request.domains_allow),
+            sorted(request.domains_deny),
+            request.after,
+            history,
+        )
+        hit = self.cache.get(cache_key)
+        if hit is not None:
+            stored, age_seconds = hit
+            async for event in self._replay(
+                stored, request, thread, age_seconds, started
+            ):
+                yield event
+            return
 
         # 1. Plan (contrato 2)
         yield _stage("planning", "interpretando la pregunta")
@@ -257,10 +280,73 @@ class Orchestrator:
             mode=request.mode,
             confidence=answer.confidence,
         )
+        snapshot = _result_payload(result)
+        snapshot.pop("thread_id", None)
+        snapshot.pop("created_at", None)
+        self.cache.set(cache_key, snapshot)
         _log_metrics(result, audit, plan, sources, usage, abstained=False)
         yield {"type": "done", "result": _result_payload(result)}
 
     # ------------------------------------------------------------- helpers
+    async def _replay(
+        self,
+        stored: dict,
+        request: ResearchRequest,
+        thread: Thread,
+        age_seconds: int,
+        started: float,
+    ) -> AsyncIterator[dict]:
+        """Reemite un resultado cacheado con el mismo contrato de eventos."""
+        plan = ResearchPlan.model_validate(stored["plan"])
+        answer = ResearchAnswer.model_validate(stored["answer"])
+        sources = [Source.model_validate(item) for item in stored.get("sources", [])]
+        audit = (
+            AuditResult.model_validate(stored["audit"]) if stored.get("audit") else None
+        )
+        log.info(
+            "cache hit q_hash=%s mode=%s age=%ss",
+            hashlib.sha256(request.question.encode("utf-8")).hexdigest()[:12],
+            request.mode,
+            age_seconds,
+        )
+        yield {"type": "cached", "age_seconds": age_seconds}
+        yield {
+            "type": "plan",
+            "intent": plan.intent,
+            "queries": [q.q for q in plan.queries],
+            "simplified": plan.simplified,
+            "caveats": plan.caveats,
+        }
+        yield {
+            "type": "sources",
+            "sources": [s.model_dump(exclude={"content"}) for s in sources],
+        }
+        yield {"type": "delta", "text": answer.markdown}
+
+        result = ResearchResult(
+            thread_id=thread.id,
+            question=request.question,
+            mode=request.mode,
+            plan=plan,
+            answer=answer,
+            sources=sources,
+            audit=audit,
+            usage=Usage(),
+            elapsed_ms=int((time.perf_counter() - started) * 1000),
+            cached=True,
+            cache_age_seconds=age_seconds,
+        )
+        self.threads.append(
+            thread.id,
+            question=request.question,
+            answer=answer.markdown,
+            citations=answer.citations,
+            mode=request.mode,
+            confidence=answer.confidence,
+        )
+        _log_metrics(result, audit, plan, sources, result.usage, abstained=False)
+        yield {"type": "done", "result": _result_payload(result)}
+
     def _answer(
         self, markdown: str, citations: list[Citation], confidence: Confidence, plan: ResearchPlan
     ) -> ResearchAnswer:
@@ -400,5 +486,6 @@ def _log_metrics(
         "cost_usd": usage.estimated_cost_usd,
         "simplified": plan.simplified,
         "abstained": abstained,
+        "cached": result.cached,
     }
     log.info("METRICS %s", json.dumps(payload, ensure_ascii=False))

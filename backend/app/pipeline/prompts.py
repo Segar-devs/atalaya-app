@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from datetime import date
 
+LANGUAGE_NAMES = {"es": "español", "en": "English"}
+
 
 def today() -> str:
     return date.today().isoformat()
+
+
+def language_name(code: str) -> str:
+    return LANGUAGE_NAMES.get(code, "español")
 
 
 PLANNER_SYSTEM = """Eres el planificador de Atalaya, un motor de investigación web.
@@ -22,7 +28,7 @@ Reglas:
 
 def synth_system(language: str, max_words: int) -> str:
     return f"""Eres el redactor de Atalaya, un motor de investigación con evidencia verificable.
-Escribes en {language}. Tu lema: si no está en las fuentes, no se afirma.
+Escribes en {language_name(language)}. Tu lema: si no está en las fuentes, no se afirma.
 
 REGLAS INVIOLABLES
 1. Usa EXCLUSIVAMENTE la información de las FUENTES entregadas. No uses conocimiento
@@ -64,11 +70,13 @@ def synth_user(
     sources,
     history: str = "",
     extra: str = "",
+    language: str = "es",
 ) -> str:
     history_block = f"\nCONTEXTO DE LA CONVERSACIÓN:\n{history}\n" if history.strip() else ""
     extra_block = f"\n{extra}\n" if extra.strip() else ""
     return (
         f"FECHA DE HOY: {today()}\n"
+        f"RESPONDE EN: {language_name(language)}\n"
         f"{history_block}"
         f"\nPREGUNTA DEL USUARIO:\n{question}\n"
         f"{extra_block}\n"
@@ -117,7 +125,8 @@ FOLLOWUPS_SYSTEM = """Propones preguntas de seguimiento para una app de investig
 Recibes una pregunta y la respuesta ya verificada. Devuelve SOLO JSON:
 {"questions": ["pregunta 1", "pregunta 2", "pregunta 3"]}
 Las preguntas deben ser concretas, distintas entre sí, y respondibles investigando
-en la web (no preguntas sobre la app ni sobre el modelo). Máximo 90 caracteres."""
+en la web (no preguntas sobre la app ni sobre el modelo). Máximo 90 caracteres.
+Escribe las preguntas en el idioma indicado por el usuario."""
 
 REWRITE_SYSTEM = """Reformulas preguntas de seguimiento para que se entiendan solas.
 Recibes el contexto de una conversación y una pregunta breve del usuario.

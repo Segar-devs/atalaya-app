@@ -40,6 +40,7 @@ async def health(request: Request) -> dict:
         "model_fast": settings.model_fast if not settings.is_mock else "mock-fast",
         "model_deep": settings.model_deep if not settings.is_mock else "mock-deep",
         "active_research": limiter.active,
+        "cache": request.app.state.orchestrator.cache.stats(),
     }
 
 
@@ -58,7 +59,14 @@ async def config(request: Request) -> dict:
         },
         "citation_pattern": r"\[(\d{1,2})\]",
         "default_language": "es",
-        "languages": ["es", "en"],
+        "languages": [
+            {"code": "es", "label": "Español"},
+            {"code": "en", "label": "English"},
+        ],
+        "cache": {
+            "enabled": settings.cache_ttl_seconds > 0,
+            "ttl_seconds": settings.cache_ttl_seconds,
+        },
         "modes": [
             {
                 "id": mode,

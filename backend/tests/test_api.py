@@ -166,3 +166,75 @@ async def test_modes_end_to_end(client, mode: str) -> None:
     body = response.json()
     assert body["mode"] == mode
     assert body["answer"]["citations"]
+
+
+async def test_cache_hit_is_free_and_reuses_answer(client) -> None:
+    payload = {"question": "¿Qué es una caché de resultados?", "mode": "quick"}
+    first = await client.post("/api/research/sync", json=payload)
+    assert first.status_code == 200
+    first_body = first.json()
+    assert first_body["cached"] is False
+    assert first_body["usage"]["llm_calls"] > 0
+
+    second = await client.post("/api/research/sync", json=payload)
+    assert second.status_code == 200
+    body = second.json()
+    assert body["cached"] is True
+    assert body["cache_age_seconds"] is not None
+    assert body["usage"]["llm_calls"] == 0
+    assert body["usage"]["estimated_cost_usd"] == 0
+    assert body["answer"]["markdown"] == first_body["answer"]["markdown"]
+    assert body["thread_id"] != first_body["thread_id"]
+
+
+async def test_cache_hit_emits_cached_event(client) -> None:
+    payload = {"question": "¿Qué es RAG?", "mode": "quick"}
+    await client.post("/api/research/sync", json=payload)
+
+    events: list[dict] = []
+    async with client.stream("POST", "/api/research", json=payload) as response:
+        async for line in response.aiter_lines():
+            if line.startswith("data:"):
+                events.append(json.loads(line[5:].strip()))
+                if events[-1]["type"] == "done":
+                    break
+
+    assert events[0]["type"] == "cached"
+    assert events[-1]["result"]["cached"] is True
+    assert any(e["type"] == "sources" for e in events)
+
+
+async def test_cache_can_be_disabled() -> None:
+    settings = Settings(
+        mock_mode=True,
+        threads_file="",
+        deepseek_api_key="",
+        api_token="",
+        cache_ttl_seconds=0,
+    )
+    app = create_app(settings)
+    transport = httpx.ASGITransport(app=app)
+    payload = {"question": "¿Qué es RAG?", "mode": "quick"}
+    async with httpx.AsyncClient(transport=transport, base_url="http://atalaya.test") as c:
+        first = await c.post("/api/research/sync", json=payload)
+        second = await c.post("/api/research/sync", json=payload)
+        assert first.json()["cached"] is False
+        assert second.json()["cached"] is False
+
+
+async def test_language_is_restricted_to_es_and_en(client) -> None:
+    response = await client.post(
+        "/api/research/sync",
+        json={"question": "¿Qué es RAG?", "mode": "quick", "language": "fr"},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
+async def test_english_is_accepted(client) -> None:
+    response = await client.post(
+        "/api/research/sync",
+        json={"question": "What is RAG?", "mode": "quick", "language": "en"},
+    )
+    assert response.status_code == 200
+    assert response.json()["mode"] == "quick"

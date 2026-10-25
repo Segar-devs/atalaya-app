@@ -22,7 +22,9 @@ def build_messages(
         },
         {
             "role": "user",
-            "content": prompts.synth_user(request.question, sources, history),
+            "content": prompts.synth_user(
+                request.question, sources, history, language=request.language
+            ),
         },
     ]
 

@@ -79,6 +79,16 @@ borrador; en el hilo solo se guardan respuestas verificadas.
 | `academic` | 2–3 + filtros `site:` | 8 | v4-pro | sí, estricta | 45–60 s |
 | `news` | 1–2 + `after:` 7 días | 6 | flash | sí | 10–20 s |
 
+## Caché e idioma
+
+- **Caché**: 6 h por defecto (`CACHE_TTL_SECONDS`), 100 entradas, desalojo LRU. La
+  clave incluye pregunta, modo, idioma, filtros **e historial del hilo**, así que la
+  misma pregunta en otro contexto no reutiliza la respuesta. Las abstenciones no se
+  cachean. Un acierto cuesta $0 y responde en milisegundos (`cached: true`).
+- **Idioma**: solo `es` y `en`, por defecto `es`. La app lo envía en cada petición y
+  el usuario lo cambia en Ajustes. Afecta a la respuesta y a las preguntas de
+  seguimiento.
+
 ## SSE
 
 Eventos: `stage`, `plan`, `sources`, `delta`, `thinking`, `reset`, `audit`, `done`,

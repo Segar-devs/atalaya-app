@@ -56,6 +56,8 @@ antes que inventar.
   (evento `reset` + abstención).
 - **I5** Toda respuesta lleva confianza (`alta`/`media`/`baja`) y limitaciones.
 - **I6** En el hilo solo se guardan respuestas verificadas.
+- **I7** Solo se cachean resultados entregados y verificados; nunca abstenciones ni
+  borradores.
 
 ## Qué evita realmente la alucinación
 

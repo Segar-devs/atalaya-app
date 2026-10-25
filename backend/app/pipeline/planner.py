@@ -53,7 +53,7 @@ async def build_plan(
             "content": (
                 f"Fecha de hoy: {prompts.today()}\n"
                 f"Modo: {request.mode}\n"
-                f"Idioma de la respuesta: {request.language}\n"
+                f"Idioma de la respuesta: {prompts.language_name(request.language)}\n"
                 f"Pregunta del usuario: {request.question}\n"
                 f"{history}\n"
                 f"Instrucción del modo: {_MODE_HINT[request.mode]}\n"

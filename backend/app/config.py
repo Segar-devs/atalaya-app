@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     threads_file: str = "data/threads.json"
 
+    # Caché de investigaciones completas (0 desactiva).
+    cache_ttl_seconds: int = 21_600
+    cache_max_entries: int = 100
+
     # Concurrencia hacia la API (Search permite 100 QPS, Fetch 25 QPS y además
     # un QPS por dominio; nos quedamos muy por debajo).
     search_concurrency: int = 5

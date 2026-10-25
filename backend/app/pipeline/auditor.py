@@ -93,6 +93,7 @@ async def make_followups(
         {
             "role": "user",
             "content": (
+                f"IDIOMA: {prompts.language_name(request.language)}\n"
                 f"PREGUNTA:\n{request.question}\n\n"
                 f"RESPUESTA:\n{markdown[:3000]}"
             ),
