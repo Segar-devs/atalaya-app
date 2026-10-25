@@ -32,6 +32,9 @@ class ModePolicy:
     query_suffix: str = ""
     recency_days: int | None = None
     max_repairs: int = 1
+    # Presupuesto de salida. Con thinking activado, el razonamiento consume de
+    # este presupuesto: si es corto, la respuesta llega vacía (finish=length).
+    max_output_tokens: int = 8000
 
 
 POLICIES: dict[Mode, ModePolicy] = {
@@ -53,6 +56,7 @@ POLICIES: dict[Mode, ModePolicy] = {
         max_answer_words=250,
         domain_cap=2,
         max_repairs=0,
+        max_output_tokens=3500,
     ),
     # Profundo: el modo por defecto. Varias queries, auditoría y una reparación.
     "deep": ModePolicy(
@@ -72,6 +76,7 @@ POLICIES: dict[Mode, ModePolicy] = {
         max_answer_words=650,
         domain_cap=2,
         max_repairs=1,
+        max_output_tokens=16000,
     ),
     # Académico: solo repositorios y editoriales científicas, autoridad alta.
     "academic": ModePolicy(
@@ -95,6 +100,7 @@ POLICIES: dict[Mode, ModePolicy] = {
             " OR site:pubmed.ncbi.nlm.nih.gov OR site:acm.org"
         ),
         max_repairs=1,
+        max_output_tokens=16000,
     ),
     # Noticias: ventana de 7 días y respuesta más corta.
     "news": ModePolicy(
@@ -115,6 +121,7 @@ POLICIES: dict[Mode, ModePolicy] = {
         domain_cap=2,
         recency_days=7,
         max_repairs=1,
+        max_output_tokens=8000,
     ),
 }
 

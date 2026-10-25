@@ -172,7 +172,11 @@ class DeepSeekClient:
         max_tokens: int = 8192,
         purpose: str = "answer",
     ):
-        """Genera ("text"|"reasoning", fragmento) a medida que llegan los tokens."""
+        """Genera ("text"|"reasoning"|"finish", fragmento) según llegan los tokens.
+
+        El evento "finish" (al final) permite distinguir una respuesta truncada
+        (`length`) de una respuesta vacía por un error del servidor.
+        """
         payload = self._chat_payload(
             messages=messages,
             model=model,
@@ -206,9 +210,14 @@ class DeepSeekClient:
                     parsed = json.loads(chunk)
                 except json.JSONDecodeError:
                     continue
+                if isinstance(parsed, dict) and parsed.get("error"):
+                    raise DeepSeekError(f"error en el stream: {parsed['error']}")
                 choices = parsed.get("choices") or []
                 if not choices:
                     continue
+                finish = choices[0].get("finish_reason")
+                if finish:
+                    yield ("finish", str(finish))
                 delta = choices[0].get("delta") or {}
                 text = delta.get("content")
                 if text:

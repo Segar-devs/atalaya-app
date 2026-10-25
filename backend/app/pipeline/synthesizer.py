@@ -49,7 +49,7 @@ async def stream_draft(
         model=policy.model,
         thinking=policy.thinking,
         effort=policy.effort,
-        max_tokens=min(12000, policy.max_answer_words * 8),
+        max_tokens=min(32000, policy.max_output_tokens),
         purpose=purpose,
     ):
         yield chunk

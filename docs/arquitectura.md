@@ -88,6 +88,14 @@ se reemplaza. La UI debe indicar "verificando…" mientras el borrador está en 
 Los modos no son prompts distintos: son pipelines distintos (queries, presupuesto,
 modelo, esfuerzo, dureza de la auditoría).
 
+### Presupuesto de salida y thinking
+
+Con `thinking` activado, el razonamiento consume del mismo presupuesto
+(`max_tokens`) que la respuesta. Un presupuesto corto produce respuestas **vacías**
+con `finish_reason=length`. Por eso cada modo define `max_output_tokens`
+(3.500 en `quick`, 16.000 en `deep` y `academic`), y el orquestador trata un borrador
+vacío como abstención con motivo explícito, nunca como respuesta válida.
+
 ## Eventos SSE
 
 `stage` · `plan` · `sources` · `delta` · `thinking` · `reset` · `audit` · `done` · `error`

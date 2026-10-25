@@ -230,6 +230,7 @@ class MockClient:
                 await asyncio.sleep(0.012)
         if buffer:
             yield ("text", buffer)
+        yield ("finish", "stop")
 
 
 def _last_user_text(messages: list[dict[str, Any]]) -> str:

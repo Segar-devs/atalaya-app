@@ -134,19 +134,34 @@ class Orchestrator:
         usage.input_tokens_est += _estimate_tokens(
             "".join(str(m.get("content", "")) for m in messages)
         )
-        draft, reasoning = "", 0
+        draft, reasoning, finish = "", 0, ""
         async for kind, chunk in stream_draft(self.client, messages, policy):
             if kind == "text":
                 draft += chunk
                 yield {"type": "delta", "text": chunk}
-            else:
+            elif kind == "reasoning":
                 reasoning += len(chunk)
                 if reasoning // 1200 > (reasoning - len(chunk)) // 1200:
                     yield {"type": "thinking", "chars": reasoning}
+            elif kind == "finish":
+                finish = chunk
         usage.llm_calls += 1
         usage.output_tokens_est += _estimate_tokens(draft)
 
         cleaned, citations = sanitize_citations(draft, sources)
+        if not cleaned.strip():
+            reason = (
+                "el modelo no generó texto "
+                f"(finish={finish or 'desconocido'}, razonamiento={reasoning} caracteres). "
+                "Suele indicar que el razonamiento agotó el presupuesto de salida; "
+                "prueba con una pregunta más concreta o el modo rápido"
+            )
+            log.warning("borrador vacío: %s", reason)
+            async for event in self._abstain(
+                request, plan, sources, usage, started, thread.id, reason
+            ):
+                yield event
+            return
         answer = self._answer(cleaned, citations, "media", plan)
 
         # 5. Verificar (contrato 5)
@@ -182,6 +197,17 @@ class Orchestrator:
                         yield {"type": "delta", "text": chunk}
                 usage.llm_calls += 1
                 usage.output_tokens_est += _estimate_tokens(repair_draft)
+
+                if not repair_draft.strip():
+                    log.warning("reparación vacía; conservo el borrador anterior")
+                    answer.limitations = [
+                        *answer.limitations,
+                        (
+                            "La corrección automática no produjo texto; "
+                            "se mantiene el borrador original."
+                        ),
+                    ][:5]
+                    break
 
                 cleaned, citations = sanitize_citations(repair_draft, sources)
                 answer = self._answer(cleaned, citations, "media", plan)

@@ -46,10 +46,10 @@ se descarta el borrador; en el hilo solo se guardan respuestas verificadas.
 
 | Modo | Consultas | Fuentes | Modelo | Verificación | Latencia típica |
 |---|---|---|---|---|---|
-| `quick` | 1 directa | 4 | flash | no | 6–10 s |
-| `deep` | 2–4 | 8 | flash + thinking | sí + reparación | 15–25 s |
-| `academic` | 2–3 + filtros `site:` | 8 | v4-pro | sí, estricta | 20–35 s |
-| `news` | 1–2 + `after:` 7 días | 6 | flash | sí | 10–18 s |
+| `quick` | 1 directa | 4 | flash | no | 7–10 s |
+| `deep` | 2–4 | 8 | flash + thinking | sí + reparación | 30–50 s |
+| `academic` | 2–3 + filtros `site:` | 8 | v4-pro | sí, estricta | 45–60 s |
+| `news` | 1–2 + `after:` 7 días | 6 | flash | sí | 10–20 s |
 
 ## SSE
 
