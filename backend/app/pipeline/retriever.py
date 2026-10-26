@@ -1,4 +1,4 @@
-"""Recuperación y selección de evidencia (contrato 3)."""
+﻿"""Recuperación y selección de evidencia (contrato 3)."""
 
 from __future__ import annotations
 
@@ -12,14 +12,18 @@ from ..policies import DEFAULT_DENY_DOMAINS, ModePolicy
 
 log = logging.getLogger("atalaya.retriever")
 
+# El modelo solo ve los primeros ~2.600 caracteres de cada fuente (ver prompts),
+# pero se guarda más texto para el lector dentro de la app.
+CONTENT_LIMIT = 24_000
+
 
 def _canonical(url: str) -> str:
     parts = urlsplit(url.strip())
     query = [
-        (k, v)
-        for k, v in parse_qsl(parts.query, keep_blank_values=True)
-        if not k.lower().startswith("utm_")
-        and k.lower() not in {"fbclid", "gclid", "ref", "source"}
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.lower().startswith("utm_")
+        and key.lower() not in {"fbclid", "gclid", "ref", "source"}
     ]
     return urlunsplit(
         (parts.scheme, parts.netloc.lower(), parts.path.rstrip("/"), urlencode(query), "")
@@ -159,7 +163,7 @@ def select_sources(
                 ),
                 rerank=float(item.get("rerank_score") or 0.0),
                 excerpt=excerpt[:4000],
-                content=content[:8000],
+                content=content[:CONTENT_LIMIT],
                 fetched=False,
             )
         )
@@ -188,7 +192,7 @@ async def read_missing(
                 return source
             return source.model_copy(
                 update={
-                    "content": content[:8000],
+                    "content": content[:CONTENT_LIMIT],
                     "fetched": True,
                     "title": source.title or str(page.get("title") or source.url),
                 }
