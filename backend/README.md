@@ -32,6 +32,7 @@ Sin `ATALAYA_TOKEN` queda **abierto** y avisa en el log: úsalo solo en desarrol
 | Token compartido | `X-Atalaya-Token` o `Authorization: Bearer`. Comparación en tiempo constante |
 | Límite de concurrencia | 2 investigaciones a la vez (`MAX_CONCURRENT_RESEARCH`) |
 | Límite por minuto | 8 investigaciones/min (`RATE_LIMIT_PER_MINUTE`) → HTTP 429 |
+| Tope de gasto | $2/día (`DAILY_BUDGET_USD`); al alcanzarlo → HTTP 429 `budget_exceeded` |
 | Errores sin fugas | Códigos estables; nunca se devuelve el cuerpo crudo del proveedor |
 | Logs | Se registra el hash de la pregunta, no su texto |
 
@@ -49,6 +50,10 @@ o a un proxy delante.
 | GET | `/api/threads` | sí | resumen de hilos |
 | GET | `/api/threads/{id}` | sí | hilo completo |
 | DELETE | `/api/threads/{id}` | sí | borra el hilo |
+| POST | `/api/feedback` | sí | 👍/👎 sobre una respuesta |
+| GET | `/api/feedback/summary` | sí | resumen de valoraciones |
+| GET | `/api/sources/{id}` | sí | texto extraído de una fuente |
+| GET | `/api/stats` | sí | gasto, caché y uso |
 
 Formato de error único:
 
@@ -88,6 +93,11 @@ borrador; en el hilo solo se guardan respuestas verificadas.
 - **Idioma**: solo `es` y `en`, por defecto `es`. La app lo envía en cada petición y
   el usuario lo cambia en Ajustes. Afecta a la respuesta y a las preguntas de
   seguimiento.
+- **Gasto**: se acumula por día en `data/spend.json`; por encima de `DAILY_BUDGET_USD`
+  se rechaza la siguiente investigación (`429 budget_exceeded`).
+- **Feedback**: `POST /api/feedback` con 👍/👎. Es la señal para las evals.
+- **Lector de fuentes**: el texto extraído queda 24 h en memoria y se pide por
+  `GET /api/sources/{id}`.
 
 ## SSE
 

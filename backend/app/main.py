@@ -10,13 +10,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import __version__
+from .api.extras import router as extras_router
 from .api.research import router as research_router
 from .config import Settings, get_settings
+from .content_store import ContentStore
 from .errors import AppError, ErrorCode
+from .feedback import FeedbackStore
 from .limiter import RateLimiter
 from .pipeline.orchestrator import Orchestrator
 from .pipeline.threads import ThreadStore
 from .services import build_client
+from .spend import SpendTracker
 
 logging.basicConfig(
     level=logging.INFO,
@@ -25,10 +29,10 @@ logging.basicConfig(
 log = logging.getLogger("atalaya")
 
 
-def _threads_path(settings: Settings) -> Path | None:
-    if not settings.threads_file.strip():
+def _resolve(value: str) -> Path | None:
+    if not value.strip():
         return None
-    path = Path(settings.threads_file)
+    path = Path(value)
     if not path.is_absolute():
         path = Path(__file__).resolve().parent.parent / path
     return path
@@ -52,15 +56,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    threads = ThreadStore(_threads_path(settings), max_threads=200)
+    threads = ThreadStore(_resolve(settings.threads_file), max_threads=200)
     limiter = RateLimiter(
         concurrency=settings.max_concurrent_research,
         per_minute=settings.rate_limit_per_minute,
     )
+    spend = SpendTracker(_resolve(settings.spend_file), settings.daily_budget_usd)
+    content = ContentStore(settings.content_ttl_seconds, settings.content_max_entries)
+    feedback = FeedbackStore(_resolve(settings.feedback_file))
+
     app.state.settings = settings
     app.state.threads = threads
     app.state.limiter = limiter
-    app.state.orchestrator = Orchestrator(build_client(settings), settings, threads)
+    app.state.spend = spend
+    app.state.content = content
+    app.state.feedback = feedback
+    app.state.orchestrator = Orchestrator(
+        build_client(settings), settings, threads, spend=spend, content=content
+    )
 
     # ------------------------------------------------------------------
     # Formato único de error: {"error": {"code", "message", "retryable"}}
@@ -114,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.include_router(research_router)
+    app.include_router(extras_router)
 
     @app.get("/")
     async def root() -> dict:
@@ -130,11 +144,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Define ATALAYA_TOKEN en backend/.env"
         )
     log.info(
-        "Atalaya %s listo | modo=%s | token=%s | hilos=%s",
+        "Atalaya %s listo | modo=%s | token=%s | hilos=%s | presupuesto=%s",
         __version__,
         "simulado" if settings.is_mock else "real",
         "sí" if settings.auth_required else "NO",
-        "memoria" if _threads_path(settings) is None else _threads_path(settings),
+        "memoria" if _resolve(settings.threads_file) is None else _resolve(settings.threads_file),
+        f"${settings.daily_budget_usd:.2f}/día" if settings.daily_budget_usd > 0 else "sin límite",
     )
     return app
 

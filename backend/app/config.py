@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = 21_600
     cache_max_entries: int = 100
 
+    # Protección de gasto y almacenes auxiliares.
+    daily_budget_usd: float = 2.0
+    spend_file: str = "data/spend.json"
+    feedback_file: str = "data/feedback.jsonl"
+    content_ttl_seconds: int = 86_400
+    content_max_entries: int = 200
+
     # Concurrencia hacia la API (Search permite 100 QPS, Fetch 25 QPS y además
     # un QPS por dominio; nos quedamos muy por debajo).
     search_concurrency: int = 5

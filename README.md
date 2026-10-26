@@ -11,7 +11,8 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 | Backend (FastAPI) | ✅ Completo, endurecido y con 46 tests |
 | Motor de investigación | ✅ Planificar → Buscar → Leer → Redactar → Verificar → Entregar |
 | Contratos y verificación | ✅ 6 contratos + abstención |
-| Seguridad y límites | ✅ Token, concurrencia, frecuencia, errores tipados |
+| Seguridad y límites | ✅ Token, concurrencia, frecuencia, presupuesto diario, errores tipados |
+| Calidad y control | ✅ Caché 6 h, feedback 👍/👎, lector de fuentes, estadísticas de gasto |
 | App móvil (Expo/Android) | ⏳ Siguiente fase |
 
 ## Estructura

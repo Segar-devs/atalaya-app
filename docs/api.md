@@ -18,6 +18,10 @@ Todo lo que la app necesita saber. Si algo de aquí cambia, es una ruptura de co
 | GET | `/api/threads` | sí | últimos hilos (resumen) |
 | GET | `/api/threads/{id}` | sí | hilo completo con turnos |
 | DELETE | `/api/threads/{id}` | sí | borra un hilo |
+| POST | `/api/feedback` | sí | 👍/👎 sobre una respuesta |
+| GET | `/api/feedback/summary` | sí | resumen de valoraciones |
+| GET | `/api/sources/{id}` | sí | texto extraído de una fuente |
+| GET | `/api/stats` | sí | gasto, caché, feedback e hilos |
 
 ## POST /api/research
 
@@ -83,6 +87,7 @@ Si se abstiene: `stage(abstaining)` → `reset` → `delta × N` → `done` con
 ```json
 {
   "n": 1,
+  "id": "a1b2c3d4e5f6",
   "url": "https://...",
   "title": "Título",
   "domain": "ejemplo.com",
@@ -93,6 +98,9 @@ Si se abstiene: `stage(abstaining)` → `reset` → `delta × N` → `done` con
   "fetched": true
 }
 ```
+
+`id` sirve para pedir el texto completo a `/api/sources/{id}` mientras siga en
+memoria (24 h). Si ya no está, la app debe abrir `url`.
 
 `authority`: 0–4 (`-1` desconocido; ≥3 muy autoritativa). `n` es el número que
 aparece en las citas `[n]`.
@@ -127,8 +135,10 @@ huérfanas antes de responder. La app puede convertirlas en chips clicables.
 |---|---|---|---|
 | `unauthorized` | 401 | falta token o es incorrecto | no |
 | `rate_limited` | 429 | demasiadas investigaciones o concurrencia | sí, con espera |
+| `budget_exceeded` | 429 | tope de gasto diario alcanzado | no (hasta mañana) |
 | `invalid_request` | 422 | payload inválido | no |
 | `not_found` | 404 | hilo inexistente | no |
+| `source_unavailable` | 404 | el texto de la fuente ya no está en memoria | no (abrir URL) |
 | `invalid_api_key` | 502 | clave de DeepSeek inválida | no |
 | `insufficient_balance` | 502 | saldo agotado en DeepSeek | no |
 | `upstream_timeout` | 502 | DeepSeek tardó demasiado | sí |
@@ -157,6 +167,33 @@ Cuando hay acierto: evento `cached`, sin llamadas al modelo, coste 0 y
 
 Devuelve los modos con etiqueta, descripción, si verifican y su latencia típica en
 segundos. La app debe construir el selector de modos desde aquí, no con valores fijos.
+Incluye `features` (`feedback`, `source_reader`, `cache`, `budget_guard`) para que la
+UI active o esconda botones sin adivinar.
+
+## Feedback
+
+```http
+POST /api/feedback
+{"question": "¿Qué es RAG?", "rating": "down", "mode": "deep",
+ "confidence": "media", "comment": "faltó detalle", "thread_id": "..."}
+```
+
+`rating`: `up` | `down`. Es la señal que alimenta las evals. Resumen en
+`GET /api/feedback/summary?days=30`.
+
+## Lector de fuentes
+
+```http
+GET /api/sources/{id}
+```
+
+Devuelve `{id, url, title, content, age_seconds}` con el Markdown extraído. Vive 24 h
+en memoria; si expiró, `404 source_unavailable` y la app abre `url`.
+
+## GET /api/stats
+
+Gasto del día, presupuesto, aciertos de caché, entradas de contenido, feedback de la
+última semana y número de hilos. Útil para una pantalla de diagnóstico.
 
 ## Recomendaciones para la app
 

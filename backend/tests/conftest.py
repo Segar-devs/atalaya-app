@@ -19,6 +19,9 @@ def settings() -> Settings:
         rate_limit_per_minute=50,
         max_concurrent_research=2,
         retry_base_delay=0.0,
+        daily_budget_usd=0.0,
+        spend_file="",
+        feedback_file="",
     )
 
 

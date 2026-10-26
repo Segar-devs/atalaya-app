@@ -58,6 +58,8 @@ antes que inventar.
 - **I6** En el hilo solo se guardan respuestas verificadas.
 - **I7** Solo se cachean resultados entregados y verificados; nunca abstenciones ni
   borradores.
+- **I8** El gasto del día está acotado: si se alcanza el presupuesto, se rechaza la
+  investigación antes de llamar al modelo.
 
 ## Qué evita realmente la alucinación
 

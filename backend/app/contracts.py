@@ -26,6 +26,7 @@ Invariantes globales (se hacen cumplir en el orquestador):
 
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import UTC, datetime
 from typing import Literal
@@ -116,6 +117,7 @@ class ResearchPlan(BaseModel):
 # --------------------------------------------------------------------------
 class Source(BaseModel):
     n: int = Field(ge=1, le=20)
+    id: str = Field(default="", max_length=24)
     url: str
     title: str = Field(min_length=1, max_length=300)
     domain: str = Field(default="", max_length=120)
@@ -139,6 +141,10 @@ class Source(BaseModel):
         if not self.domain:
             netloc = urlparse(self.url).netloc.lower()
             self.domain = netloc.removeprefix("www.")
+        if not self.id:
+            self.id = hashlib.sha1(
+                self.url.rstrip("/").lower().encode("utf-8")
+            ).hexdigest()[:12]
         return self
 
     @property

@@ -22,6 +22,8 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     INVALID_API_KEY = "invalid_api_key"
     INSUFFICIENT_BALANCE = "insufficient_balance"
+    BUDGET_EXCEEDED = "budget_exceeded"
+    SOURCE_UNAVAILABLE = "source_unavailable"
     UPSTREAM_TIMEOUT = "upstream_timeout"
     UPSTREAM_UNAVAILABLE = "upstream_unavailable"
     PIPELINE_ERROR = "pipeline_error"

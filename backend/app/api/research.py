@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from .. import __version__
 from ..contracts import ResearchRequest
-from ..errors import AppError, from_exception
+from ..errors import AppError, ErrorCode, from_exception
 from ..limiter import RateLimiter
 from ..pipeline.threads import Thread
 from ..policies import MODE_META, POLICIES
@@ -24,6 +24,21 @@ SSE_HEADERS = {
     "Connection": "keep-alive",
     "X-Accel-Buffering": "no",
 }
+
+
+def _ensure_budget(request: Request) -> None:
+    spend = request.app.state.spend
+    if not spend.can_spend():
+        limit = spend.daily_limit_usd
+        money = f"${limit:.2f}" if limit >= 0.01 else f"${limit:.4f}"
+        raise AppError(
+            ErrorCode.BUDGET_EXCEEDED,
+            (
+                f"límite diario de {money} alcanzado. "
+                "Mañana se reinicia o súbelo en backend/.env"
+            ),
+            status=429,
+        )
 
 # --------------------------------------------------------------------------
 # Público
@@ -67,6 +82,12 @@ async def config(request: Request) -> dict:
             "enabled": settings.cache_ttl_seconds > 0,
             "ttl_seconds": settings.cache_ttl_seconds,
         },
+        "features": {
+            "feedback": True,
+            "source_reader": settings.content_ttl_seconds > 0,
+            "cache": settings.cache_ttl_seconds > 0,
+            "budget_guard": settings.daily_budget_usd > 0,
+        },
         "modes": [
             {
                 "id": mode,
@@ -92,6 +113,7 @@ async def research(payload: ResearchRequest, request: Request) -> StreamingRespo
     """
     orchestrator = request.app.state.orchestrator
     limiter: RateLimiter = request.app.state.limiter
+    _ensure_budget(request)
     await limiter.acquire()  # si no hay cupo: 429 antes de abrir el stream
 
     async def event_stream():
@@ -138,6 +160,7 @@ async def research_sync(payload: ResearchRequest, request: Request) -> dict:
     orchestrator = request.app.state.orchestrator
     limiter: RateLimiter = request.app.state.limiter
     final: dict | None = None
+    _ensure_budget(request)
     async with limiter.slot():
         try:
             async for event in orchestrator.run(payload):

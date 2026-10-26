@@ -16,6 +16,7 @@ from collections.abc import AsyncIterator
 
 from ..cache import ResultCache
 from ..config import Settings
+from ..content_store import ContentStore
 from ..contracts import (
     AuditResult,
     Citation,
@@ -29,7 +30,9 @@ from ..contracts import (
     abstain_answer,
     sanitize_citations,
 )
+from ..errors import AppError, ErrorCode
 from ..policies import get_policy
+from ..spend import SpendTracker
 from .auditor import audit_answer, make_followups
 from .planner import build_plan
 from .retriever import read_missing, search_all, select_sources
@@ -65,10 +68,20 @@ def _cost(usage: Usage, model_alias: str) -> float:
 
 
 class Orchestrator:
-    def __init__(self, client, settings: Settings, threads: ThreadStore) -> None:
+    def __init__(
+        self,
+        client,
+        settings: Settings,
+        threads: ThreadStore,
+        *,
+        spend: SpendTracker | None = None,
+        content: ContentStore | None = None,
+    ) -> None:
         self.client = client
         self.settings = settings
         self.threads = threads
+        self.spend = spend
+        self.content = content
         self.cache = ResultCache(
             ttl_seconds=settings.cache_ttl_seconds,
             max_entries=settings.cache_max_entries,
@@ -77,6 +90,17 @@ class Orchestrator:
     # ------------------------------------------------------------------ run
     async def run(self, request: ResearchRequest) -> AsyncIterator[dict]:
         started = time.perf_counter()
+        if self.spend and not self.spend.can_spend():
+            limit = self.spend.daily_limit_usd
+            money = f"${limit:.2f}" if limit >= 0.01 else f"${limit:.4f}"
+            raise AppError(
+                ErrorCode.BUDGET_EXCEEDED,
+                (
+                    f"límite diario de {money} alcanzado. "
+                    "Mañana se reinicia o súbelo en backend/.env"
+                ),
+                status=429,
+            )
         policy = get_policy(request.mode)
         usage = Usage()
         history = self.threads.context(request.thread_id)
@@ -134,6 +158,8 @@ class Orchestrator:
             sources = [s for s in sources if s.body]
             for index, source in enumerate(sources, start=1):
                 source.n = index
+
+        self._register_content(sources)
 
         if len(sources) < policy.min_sources:
             reason = (
@@ -284,10 +310,21 @@ class Orchestrator:
         snapshot.pop("thread_id", None)
         snapshot.pop("created_at", None)
         self.cache.set(cache_key, snapshot)
+        if self.spend:
+            self.spend.record(usage.estimated_cost_usd)
         _log_metrics(result, audit, plan, sources, usage, abstained=False)
         yield {"type": "done", "result": _result_payload(result)}
 
     # ------------------------------------------------------------- helpers
+    def _register_content(self, sources: list[Source]) -> None:
+        """Guarda el texto extraído para que la app pueda leerlo sin salir."""
+        if not self.content:
+            return
+        for source in sources:
+            body = source.body
+            if body:
+                self.content.put(source.id, source.title, source.url, body)
+
     async def _replay(
         self,
         stored: dict,
@@ -421,6 +458,8 @@ class Orchestrator:
             yield {"type": "delta", "text": chunk}
 
         usage.estimated_cost_usd = _cost(usage, get_policy(request.mode).model)
+        if self.spend:
+            self.spend.record(usage.estimated_cost_usd)
         result = ResearchResult(
             thread_id=thread_id,
             question=request.question,
