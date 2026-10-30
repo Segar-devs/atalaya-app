@@ -44,3 +44,6 @@ example
 
 # APKs generados
 /builds
+
+# logs de compilación
+*.log
