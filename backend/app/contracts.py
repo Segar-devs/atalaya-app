@@ -127,6 +127,7 @@ class Source(BaseModel):
     excerpt: str = ""
     content: str = ""
     fetched: bool = False
+    is_pdf: bool = False
 
     @field_validator("url")
     @classmethod
@@ -145,6 +146,15 @@ class Source(BaseModel):
             self.id = hashlib.sha1(
                 self.url.rstrip("/").lower().encode("utf-8")
             ).hexdigest()[:12]
+        if not self.is_pdf:
+            path = urlparse(self.url).path.lower()
+            query = urlparse(self.url).query.lower()
+            self.is_pdf = (
+                path.endswith(".pdf")
+                or "/pdf/" in path
+                or "format=pdf" in query
+                or "filetype=pdf" in query
+            )
         return self
 
     @property

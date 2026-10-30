@@ -12,7 +12,7 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 | Motor de investigación | ✅ Planificar → Buscar → Leer → Redactar → Verificar → Entregar |
 | Contratos y verificación | ✅ 6 contratos + abstención |
 | Seguridad y límites | ✅ Token, concurrencia, frecuencia, presupuesto diario, errores tipados |
-| Calidad y control | ✅ Caché 6 h, feedback 👍/👎, lector de fuentes, estadísticas de gasto |
+| Calidad y control | ✅ Caché 6 h, feedback 👍/👎, lector de fuentes, exportación DOCX |
 | App móvil (Expo/Android) | ⏳ Siguiente fase |
 
 ## Estructura

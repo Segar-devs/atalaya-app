@@ -22,6 +22,7 @@ Todo lo que la app necesita saber. Si algo de aquí cambia, es una ruptura de co
 | GET | `/api/feedback/summary` | sí | resumen de valoraciones |
 | GET | `/api/sources/{id}` | sí | texto extraído de una fuente |
 | GET | `/api/stats` | sí | gasto, caché, feedback e hilos |
+| POST | `/api/export` | sí | informe `.docx` de una investigación |
 
 ## POST /api/research
 
@@ -95,12 +96,17 @@ Si se abstiene: `stage(abstaining)` → `reset` → `delta × N` → `done` con
   "authority": 3,
   "rerank": 2.4,
   "excerpt": "Resumen de 600-800 caracteres…",
-  "fetched": true
+  "fetched": true,
+  "is_pdf": false
 }
 ```
 
 `id` sirve para pedir el texto completo a `/api/sources/{id}` mientras siga en
 memoria (24 h). Si ya no está, la app debe abrir `url`.
+
+`is_pdf = true` significa que la fuente es un documento PDF. **No se puede leer con
+el extractor** (DeepSeek devuelve 404 al procesar PDFs): la app debe ofrecer
+"Descargar PDF" y abrir la URL, no el lector interno.
 
 `authority`: 0–4 (`-1` desconocido; ≥3 muy autoritativa). `n` es el número que
 aparece en las citas `[n]`.
@@ -194,6 +200,32 @@ en memoria; si expiró, `404 source_unavailable` y la app abre `url`.
 
 Gasto del día, presupuesto, aciertos de caché, entradas de contenido, feedback de la
 última semana y número de hilos. Útil para una pantalla de diagnóstico.
+
+## Exportación
+
+```http
+POST /api/export
+{
+  "format": "docx",
+  "title": "Cómo funciona QUIC",
+  "question": "¿Cómo funciona QUIC?",
+  "markdown": "## … (respuesta con citas [n])",
+  "sources": [{"n": 1, "title": "…", "url": "https://…"}],
+  "confidence": "alta",
+  "limitations": ["…"],
+  "mode": "deep",
+  "language": "es"
+}
+```
+
+Devuelve el archivo con `Content-Disposition: attachment; filename="atalaya-….docx"`.
+
+- **DOCX:** lo genera el backend (`python-docx`), con titulares serif, fuentes
+  enlazadas y metadatos.
+- **PDF:** se genera **en la app** con `expo-print` a partir del mismo contenido, para
+  que use la tipografía del sistema y funcione sin conexión. No se pide al backend.
+- Es un contrato **estatal**: sirve para exportar el resultado recién recibido o uno
+  guardado en la biblioteca local.
 
 ## Recomendaciones para la app
 

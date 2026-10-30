@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import __version__
+from .api.export import router as export_router
 from .api.extras import router as extras_router
 from .api.research import router as research_router
 from .config import Settings, get_settings
@@ -128,6 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(research_router)
     app.include_router(extras_router)
+    app.include_router(export_router)
 
     @app.get("/")
     async def root() -> dict:

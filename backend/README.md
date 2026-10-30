@@ -54,6 +54,7 @@ o a un proxy delante.
 | GET | `/api/feedback/summary` | sí | resumen de valoraciones |
 | GET | `/api/sources/{id}` | sí | texto extraído de una fuente |
 | GET | `/api/stats` | sí | gasto, caché y uso |
+| POST | `/api/export` | sí | informe `.docx` |
 
 Formato de error único:
 
@@ -98,6 +99,10 @@ borrador; en el hilo solo se guardan respuestas verificadas.
 - **Feedback**: `POST /api/feedback` con 👍/👎. Es la señal para las evals.
 - **Lector de fuentes**: el texto extraído queda 24 h en memoria y se pide por
   `GET /api/sources/{id}`.
+- **PDFs**: DeepSeek no extrae texto de PDFs (404). La fuente se marca con
+  `is_pdf: true` y se ofrece descargar el original; no se intenta leer.
+- **Exportación**: `POST /api/export` genera un `.docx` real con el informe. El PDF
+  se genera en la app con `expo-print`.
 
 ## SSE
 

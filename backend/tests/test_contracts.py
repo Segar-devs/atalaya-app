@@ -71,6 +71,20 @@ def test_source_fills_domain() -> None:
     assert source.domain == "example.org"
 
 
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.org/paper.pdf", True),
+        ("https://arxiv.org/pdf/1706.03762", True),
+        ("https://example.org/document?format=pdf", True),
+        ("https://example.org/articulo", False),
+        ("https://example.org/pdf-viewer", False),
+    ],
+)
+def test_source_detects_pdf(url: str, expected: bool) -> None:
+    assert _source(url=url).is_pdf is expected
+
+
 def test_source_set_rejects_duplicate_urls() -> None:
     with pytest.raises(ValidationError):
         SourceSet(

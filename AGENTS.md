@@ -2,6 +2,7 @@
 
 App personal de investigación web (estilo Perplexity) con DeepSeek como motor.
 Backend en FastAPI; app móvil en React Native + Expo. **Uso personal, sin Play Store.**
+Plataforma objetivo: **Android** (teléfono personal). iOS no es requisito.
 
 ## Estructura
 

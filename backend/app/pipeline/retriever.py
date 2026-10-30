@@ -174,7 +174,11 @@ async def read_missing(
     client, sources: list[Source], policy: ModePolicy, concurrency: int = 3
 ) -> tuple[list[Source], int]:
     """Lee el contenido completo de las fuentes que llegaron solo con resumen."""
-    candidates = [s for s in sources if len(s.content) < 400][: policy.fetch_top]
+    # Los PDF no se pueden extraer con la Fetch API (devuelve 404), así que no
+    # gastamos una llamada: se quedan con el resumen y la app ofrece descargarlos.
+    candidates = [
+        s for s in sources if len(s.content) < 400 and not s.is_pdf
+    ][: policy.fetch_top]
     if not candidates:
         return sources, 0
 
