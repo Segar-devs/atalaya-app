@@ -13,7 +13,7 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 | Contratos y verificación | ✅ 6 contratos + abstención |
 | Seguridad y límites | ✅ Token, concurrencia, frecuencia, presupuesto diario, errores tipados |
 | Calidad y control | ✅ Caché 6 h, feedback 👍/👎, lector de fuentes, exportación DOCX |
-| App móvil (Expo/Android) | ⏳ Siguiente fase |
+| App móvil (Expo/Android) | ✅ Fase 1: inicio, investigación con streaming, biblioteca y ajustes |
 
 ## Estructura
 
@@ -21,25 +21,47 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 atalaya/
 ├── backend/           FastAPI + pipeline + contratos + tests
 │   ├── app/
-│   │   ├── contracts.py      los 6 contratos (Pydantic)
+│   │   ├── contracts.py      los contratos (Pydantic)
 │   │   ├── policies.py       modos: quick / deep / academic / news
 │   │   ├── services/         cliente DeepSeek y cliente simulado
 │   │   ├── pipeline/         planner, retriever, synthesizer, auditor, orchestrator
-│   │   └── api/              endpoints SSE, sync, hilos
+│   │   ├── exporters/        informe DOCX
+│   │   └── api/              endpoints SSE, hilos, export, stats
 │   └── tests/
+├── mobile/            app Android (Expo SDK 58, TypeScript)
+│   └── src/
+│       ├── app/              rutas (tabs, investigación, fuente, guardado)
+│       ├── components/       sistema visual y Markdown propio
+│       ├── hooks/            streaming e investigación
+│       ├── lib/              API, SSE, SQLite, ajustes, tipos
+│       └── theme/            tokens y proveedor
 └── docs/
     ├── arquitectura.md       la doctrina, contrato por contrato
-    └── api.md                contrato de API para la app móvil
+    ├── api.md                contrato de API para la app móvil
+    └── diseno.md             sistema visual
 ```
 
 ## Arrancar
+
+**1. Backend**
 
 ```powershell
 cd backend
 uv sync
 Copy-Item .env.example .env        # completa DEEPSEEK_API_KEY y ATALAYA_TOKEN
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
+
+**2. App Android**
+
+```powershell
+cd mobile
+npm install
+npx expo start
+```
+
+Escanea el QR con **Expo Go** y, en Ajustes, pega el `ATALAYA_TOKEN` de
+`backend/.env`. Instrucciones completas en [`mobile/README.md`](mobile/README.md).
 
 - `GET  /api/health` → modo actual (`mock` o `live`)
 - `GET  /api/config` → modos y límites para la UI
@@ -52,8 +74,8 @@ DeepSeek nunca vive en la app móvil: el teléfono solo habla con este backend.
 
 ## Roadmap
 
-1. **App móvil Expo** — Home, investigación con streaming, fuentes, biblioteca local.
-2. **Instalación en Android** — APK con EAS Build.
-3. **Modos y pulido** — exportar a Markdown, compartir respuestas.
+1. **App móvil Expo** — ✅ Fase 1: Home, investigación con streaming, fuentes, biblioteca y ajustes.
+2. **Fase 2** — exportar a DOCX/PDF, icono y splash, pulido de interacción.
+3. **Instalación en Android** — APK con EAS Build.
 4. **Evals** — 15 preguntas con respuesta conocida y las 3 métricas de fidelidad.
 5. **Extras** — voz, PDF adjunto, sincronización opcional.

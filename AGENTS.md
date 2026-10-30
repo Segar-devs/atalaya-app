@@ -8,8 +8,8 @@ Plataforma objetivo: **Android** (teléfono personal). iOS no es requisito.
 
 ```
 backend/    FastAPI: pipeline, contratos, caché, gasto, feedback, lector de fuentes
+mobile/     app Android: Expo SDK 58, TypeScript, Expo Router, SQLite
 docs/       arquitectura.md, api.md, diseno.md
-mobile/     app Expo (React Native + TypeScript)  [siguiente fase]
 ```
 
 ## Comandos
@@ -21,6 +21,12 @@ uv sync
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 uv run pytest -q
 uv run ruff check .
+
+# App
+cd mobile
+npm run typecheck
+npx eslint src
+npx expo start
 ```
 
 ## Reglas duras
