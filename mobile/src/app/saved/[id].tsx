@@ -5,8 +5,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { AnswerView } from '@/components/answer-view';
 import { AppText } from '@/components/app-text';
+import { ExportSheet } from '@/components/export-sheet';
 import { Screen } from '@/components/screen';
 import { getResearch } from '@/lib/db';
+import { documentFromSaved } from '@/lib/export';
 import { formatDate, modeLabel } from '@/lib/format';
 import type { ApiSource, SavedResearch } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -22,6 +24,9 @@ export default function SavedResearchScreen() {
 
   const [item, setItem] = useState<SavedResearch | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const exportDocument = item ? documentFromSaved(item) : null;
 
   useEffect(() => {
     let active = true;
@@ -76,7 +81,17 @@ export default function SavedResearchScreen() {
         <AppText variant="label" muted style={{ flex: 1, textAlign: 'center' }}>
           Guardado
         </AppText>
-        <View style={styles.headerButton} />
+        {exportDocument ? (
+          <Pressable
+            accessibilityLabel="Exportar"
+            onPress={() => setExportOpen(true)}
+            style={styles.headerButton}
+          >
+            <Ionicons name="share-outline" size={21} color={theme.colors.primary} />
+          </Pressable>
+        ) : (
+          <View style={styles.headerButton} />
+        )}
       </View>
 
       {loading ? (
@@ -116,6 +131,12 @@ export default function SavedResearchScreen() {
           />
         </ScrollView>
       )}
+
+      <ExportSheet
+        visible={exportOpen}
+        document={exportDocument}
+        onClose={() => setExportOpen(false)}
+      />
     </Screen>
   );
 }

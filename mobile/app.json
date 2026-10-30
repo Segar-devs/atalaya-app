@@ -2,7 +2,7 @@
   "expo": {
     "name": "Atalaya",
     "slug": "atalaya",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "atalaya",
@@ -11,9 +11,8 @@
       "package": "com.atalaya.research",
       "adaptiveIcon": {
         "backgroundColor": "#0E1113",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/adaptive-foreground.png",
+        "monochromeImage": "./assets/images/adaptive-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -28,11 +27,12 @@
         {
           "backgroundColor": "#0E1113",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 150
         }
       ],
       "expo-sqlite",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "experiments": {
       "reactCompiler": true

@@ -13,7 +13,7 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 | Contratos y verificación | ✅ 6 contratos + abstención |
 | Seguridad y límites | ✅ Token, concurrencia, frecuencia, presupuesto diario, errores tipados |
 | Calidad y control | ✅ Caché 6 h, feedback 👍/👎, lector de fuentes, exportación DOCX |
-| App móvil (Expo/Android) | ✅ Fase 1: inicio, investigación con streaming, biblioteca y ajustes |
+| App móvil (Expo/Android) | ✅ Fase 2: exportación PDF/DOCX, compartir, icono y splash propios |
 
 ## Estructura
 
@@ -75,7 +75,7 @@ DeepSeek nunca vive en la app móvil: el teléfono solo habla con este backend.
 ## Roadmap
 
 1. **App móvil Expo** — ✅ Fase 1: Home, investigación con streaming, fuentes, biblioteca y ajustes.
-2. **Fase 2** — exportar a DOCX/PDF, icono y splash, pulido de interacción.
+2. **Fase 2** — ✅ Exportar a PDF/Word/texto, icono y splash, compartir.
 3. **Instalación en Android** — APK con EAS Build.
 4. **Evals** — 15 preguntas con respuesta conocida y las 3 métricas de fidelidad.
 5. **Extras** — voz, PDF adjunto, sincronización opcional.

@@ -14,11 +14,13 @@ import { AnswerView } from '@/components/answer-view';
 import { AppText } from '@/components/app-text';
 import { Banner } from '@/components/banner';
 import { Button } from '@/components/button';
+import { ExportSheet } from '@/components/export-sheet';
 import { Screen } from '@/components/screen';
 import { SourceCard } from '@/components/source-card';
 import { StageTimeline } from '@/components/stage-timeline';
 import { useResearchStream } from '@/hooks/use-research';
 import { sendFeedback } from '@/lib/api';
+import { documentFromResult } from '@/lib/export';
 import { modeLabel } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import type { ApiSource, Language, Mode } from '@/lib/types';
@@ -39,6 +41,11 @@ export default function ResearchScreen() {
   const stream = useResearchStream({ settings, question, mode, language });
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [expandedQueries, setExpandedQueries] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const exportDocument = stream.result
+    ? documentFromResult(stream.result, language)
+    : null;
 
   const close = () => {
     if (stream.status === 'streaming') {
@@ -128,7 +135,17 @@ export default function ResearchScreen() {
             {modeLabel(mode, language)}
           </AppText>
         </View>
-        <View style={styles.headerButton} />
+        {exportDocument ? (
+          <Pressable
+            accessibilityLabel={language === 'es' ? 'Exportar' : 'Export'}
+            onPress={() => setExportOpen(true)}
+            style={styles.headerButton}
+          >
+            <Ionicons name="share-outline" size={21} color={theme.colors.primary} />
+          </Pressable>
+        ) : (
+          <View style={styles.headerButton} />
+        )}
       </View>
 
       <ScrollView
@@ -295,6 +312,12 @@ export default function ResearchScreen() {
           />
         ) : null}
       </ScrollView>
+
+      <ExportSheet
+        visible={exportOpen}
+        document={exportDocument}
+        onClose={() => setExportOpen(false)}
+      />
     </Screen>
   );
 }

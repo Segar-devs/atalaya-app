@@ -50,18 +50,22 @@ npx expo-doctor                # salud de dependencias y configuración
 - **Investigación**: streaming SSE, línea de etapas, consultas planificadas,
   fuentes en carrusel, respuesta en Markdown con citas pulsables, banner de
   verificación, auditoría, limitaciones, preguntas de seguimiento y feedback.
+- **Exportar**: PDF generado en el teléfono con `expo-print`, Word `.docx` desde
+  el backend y compartir como texto. Se abre desde el icono de compartir cuando
+  la investigación termina.
 - **Fuente**: lector del texto extraído (24 h en el backend) y descarga del PDF
   original cuando la fuente es un PDF.
 - **Biblioteca**: historial local en SQLite, búsqueda y borrado.
 - **Ajustes**: URL, token (SecureStore), idioma (es/en), modo por defecto, prueba
   de conexión, gasto del día, caché y borrado del historial.
+- **Identidad**: icono, icono adaptativo (incluido el monochrome) y splash propios,
+  generados por código en `scripts/make_icon.py`.
 
-## Pendiente (Fase 2)
+## Pendiente
 
-- Botones de exportación: **DOCX** (backend ya listo) y **PDF** con `expo-print`.
-- Icono y splash propios (ahora son los de la plantilla).
-- Compartir respuestas y abrir enlaces internos con más contexto.
+- APK instalable con EAS Build.
 - Tema claro (los tokens existen, pero la app está fijada en oscuro).
+- Compartir respuestas con imagen/captura y abrir enlaces internos con más contexto.
 
 ## Limitaciones conocidas
 
