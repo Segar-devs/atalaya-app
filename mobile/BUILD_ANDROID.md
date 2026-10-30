@@ -49,10 +49,12 @@ npx expo prebuild --platform android --clean
 Añadir a `C:\atalaya\mobile\android\gradle.properties`:
 
 ```properties
-org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m
+org.gradle.jvmargs=-Xmx2304m -XX:MaxMetaspaceSize=1024m
 kotlin.daemon.jvmargs=-Xmx512m
+org.gradle.parallel=false
 org.gradle.workers.max=2
 expo.android.cmakeObjectPathMax=200
+kotlin.compiler.execution.strategy=in-process
 ```
 
 Compilar:
@@ -82,7 +84,7 @@ android\app\build\outputs\apk\release\app-release.apk
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
-  "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile\builds\atalaya-0.2.0-arm64.apk"
+  "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile\builds\atalaya-0.3.0-arm64.apk"
 ```
 
 Actualizar sin perder datos: mismo comando con `-r`.

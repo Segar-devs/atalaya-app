@@ -7,7 +7,7 @@ param(
     [string]$Abi = "arm64-v8a"
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $source = (Resolve-Path "$PSScriptRoot\..").Path
 $destinationRoot = Split-Path $Destination -Parent
 
@@ -41,10 +41,12 @@ try {
 
     $gradleProperties = Join-Path $Destination "android\gradle.properties"
     $settings = [ordered]@{
-        "org.gradle.jvmargs"          = "-Xmx2048m -XX:MaxMetaspaceSize=512m"
+        "org.gradle.jvmargs"          = "-Xmx2304m -XX:MaxMetaspaceSize=1024m"
         "kotlin.daemon.jvmargs"       = "-Xmx512m"
+        "org.gradle.parallel"         = "false"
         "org.gradle.workers.max"      = "2"
         "expo.android.cmakeObjectPathMax" = "200"
+        "kotlin.compiler.execution.strategy" = "in-process"
     }
     $text = [System.IO.File]::ReadAllText($gradleProperties)
     foreach ($key in $settings.Keys) {

@@ -12,7 +12,7 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 | Motor de investigación | ✅ Contratos, verificación, caché y abstención |
 | App móvil (Expo/Android) | ✅ **Autónoma**: motor directo contra DeepSeek, sin PC |
 | Exportación | ✅ PDF y Word generados en el teléfono |
-| APK | ✅ 0.3.0 arm64; instalar por USB |
+| APK | ✅ **0.3.0** arm64 con motor directo; instalar por USB |
 
 ## Estructura
 
