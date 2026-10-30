@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { saveResearch } from '@/lib/db';
+import {
+  DeepSeekClient,
+  DeepSeekError,
+  runLocalResearch,
+} from '@/lib/engine';
+import { localEngineStorage } from '@/lib/local-storage';
 import type { AppSettings } from '@/lib/settings';
 import { streamResearch, type SseEvent, type StreamHandle } from '@/lib/sse';
 import type {
@@ -52,6 +58,36 @@ interface Params {
   enabled?: boolean;
 }
 
+function mapEngineError(error: unknown): ApiError {
+  if (error instanceof ApiError) {
+    return error;
+  }
+  if (error instanceof DeepSeekError) {
+    if (error.status === 401) {
+      return new ApiError('invalid_api_key', error.message, 401, false);
+    }
+    if (error.status === 402) {
+      return new ApiError('insufficient_balance', error.message, 402, false);
+    }
+    if (error.status === 429) {
+      return new ApiError('rate_limited', error.message, 429, true);
+    }
+    if (error.status === 408) {
+      return new ApiError('upstream_timeout', error.message, 408, true);
+    }
+    if (error.status >= 500) {
+      return new ApiError('upstream_unavailable', error.message, error.status, true);
+    }
+    return new ApiError('pipeline_error', error.message, 0, error.retryable);
+  }
+  return new ApiError(
+    'pipeline_error',
+    (error as Error)?.message ?? 'La investigación falló.',
+    0,
+    false,
+  );
+}
+
 export function useResearchStream({
   settings,
   question,
@@ -76,17 +112,27 @@ export function useResearchStream({
         switch (event.type) {
           case 'stage':
             return { ...current, stage: (event.stage as Stage) ?? current.stage };
-          case 'plan':
+          case 'plan': {
+            const rawQueries = Array.isArray(event.queries) ? event.queries : [];
             return {
               ...current,
               plan: {
                 intent: String(event.intent ?? ''),
                 language,
-                queries: [],
+                queries: rawQueries.map((item) =>
+                  typeof item === 'string'
+                    ? { q: item, kind: 'primary' as const, rationale: '' }
+                    : {
+                        q: String((item as { q?: string }).q ?? ''),
+                        kind: 'primary' as const,
+                        rationale: '',
+                      },
+                ),
                 caveats: (event.caveats as string[]) ?? [],
                 simplified: Boolean(event.simplified),
               },
             };
+          }
           case 'sources':
             return {
               ...current,
@@ -150,32 +196,83 @@ export function useResearchStream({
       return;
     }
 
+    let finished = false;
+
+    const handleEvent = (event: SseEvent) => {
+      if (!mountedRef.current) {
+        return;
+      }
+      applyEvent(event);
+      if (event.type === 'done') {
+        finished = true;
+        const result = event.result as ResearchResult;
+        saveResearch(result, language)
+          .then((id) => {
+            if (mountedRef.current) {
+              setState((current) => ({ ...current, savedId: id }));
+            }
+          })
+          .catch(() => undefined);
+      }
+    };
+
+    if (settings.provider === 'direct') {
+      const controller = new AbortController();
+      const client = new DeepSeekClient(settings.deepseekKey);
+      runLocalResearch(
+        { question, mode, language },
+        { client, dailyBudgetUsd: settings.dailyBudgetUsd, storage: localEngineStorage },
+        (event) => handleEvent(event as SseEvent),
+        controller.signal,
+      )
+        .then(() => {
+          if (!mountedRef.current || controller.signal.aborted || finished) {
+            return;
+          }
+          setState((current) =>
+            current.status === 'streaming'
+              ? {
+                  ...current,
+                  status: 'error',
+                  error: new ApiError(
+                    'stream_closed',
+                    'La investigación se cortó antes de terminar. Puedes reintentarla.',
+                    0,
+                    true,
+                  ),
+                }
+              : current,
+          );
+        })
+        .catch((error) => {
+          if (!mountedRef.current || controller.signal.aborted) {
+            return;
+          }
+          setState((current) => ({
+            ...current,
+            status: 'error',
+            error: mapEngineError(error),
+          }));
+        });
+
+      handleRef.current = { abort: () => controller.abort() };
+      return () => {
+        controller.abort();
+        handleRef.current = null;
+      };
+    }
+
     const handle = streamResearch(
       { settings, question, mode, language },
       {
-        onEvent: (event) => {
-          if (!mountedRef.current) {
-            return;
-          }
-          applyEvent(event);
-          if (event.type === 'done') {
-            const result = event.result as ResearchResult;
-            saveResearch(result, language)
-              .then((id) => {
-                if (mountedRef.current) {
-                  setState((current) => ({ ...current, savedId: id }));
-                }
-              })
-              .catch(() => undefined);
-          }
-        },
+        onEvent: handleEvent,
         onError: (error) => {
           if (mountedRef.current) {
             setState((current) => ({ ...current, status: 'error', error }));
           }
         },
         onClose: () => {
-          if (!mountedRef.current) {
+          if (!mountedRef.current || finished) {
             return;
           }
           setState((current) =>

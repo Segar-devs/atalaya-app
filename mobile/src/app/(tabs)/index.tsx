@@ -188,7 +188,17 @@ export default function HomeScreen() {
           </AppText>
         ) : null}
 
-        {!settings.token ? (
+        {settings.provider === 'direct' && !settings.deepseekKey.trim() ? (
+          <Banner
+            tone="error"
+            title="Falta tu clave de DeepSeek"
+            message="La app investiga directamente con DeepSeek. Pega tu clave en Ajustes; se guarda cifrada en el teléfono."
+            actionLabel="Ajustes"
+            onAction={() => router.push('/settings')}
+          />
+        ) : null}
+
+        {settings.provider === 'backend' && !settings.token ? (
           <Banner
             tone="error"
             title="Falta el token de acceso"
@@ -285,7 +295,9 @@ export default function HomeScreen() {
                 ? 'Sin conexión'
                 : 'Offline'
               : config
-                ? `${config.mode === 'live' ? 'DeepSeek' : 'Simulado'} · v${config.version}`
+                ? settings.provider === 'direct'
+                  ? `DeepSeek directo · v${config.version}`
+                  : `${config.mode === 'live' ? 'DeepSeek' : 'Simulado'} · v${config.version}`
                 : loading
                   ? settings.language === 'es'
                     ? 'Conectando…'

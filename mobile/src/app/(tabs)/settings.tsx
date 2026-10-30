@@ -16,71 +16,101 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Screen } from '@/components/screen';
 import { ApiError, getHealth, getStats } from '@/lib/api';
-import { clearResearches, countResearches } from '@/lib/db';
-import { defaultSettings, useSettings } from '@/lib/settings';
+import { clearResearches, countResearches, getLocalStats } from '@/lib/db';
+import { DeepSeekClient } from '@/lib/engine';
+import { openExternal } from '@/lib/format';
+import {
+  defaultSettings,
+  useSettings,
+  type Provider,
+} from '@/lib/settings';
 import type { Language, Mode, Stats } from '@/lib/types';
 import { useTheme } from '@/theme';
 
-const MODES: { id: Mode; es: string; en: string }[] = [
-  { id: 'quick', es: 'Rápido', en: 'Quick' },
-  { id: 'deep', es: 'Profundo', en: 'Deep' },
-  { id: 'academic', es: 'Académico', en: 'Academic' },
-  { id: 'news', es: 'Noticias', en: 'News' },
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'quick', label: 'Rápido' },
+  { id: 'deep', label: 'Profundo' },
+  { id: 'academic', label: 'Académico' },
+  { id: 'news', label: 'Noticias' },
 ];
 
 export default function SettingsScreen() {
   const theme = useTheme();
   const { settings, update, reset } = useSettings();
 
+  const [provider, setProvider] = useState<Provider>(settings.provider);
+  const [deepseekKey, setDeepseekKey] = useState(settings.deepseekKey);
+  const [dailyBudget, setDailyBudget] = useState(String(settings.dailyBudgetUsd));
   const [apiUrl, setApiUrl] = useState(settings.apiUrl);
   const [token, setToken] = useState(settings.token);
   const [language, setLanguage] = useState<Language>(settings.language);
   const [defaultMode, setDefaultMode] = useState<Mode>(settings.defaultMode);
-  const [showToken, setShowToken] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
   const [testing, setTesting] = useState(false);
   const [probe, setProbe] = useState<{ ok: boolean; text: string } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [historyCount, setHistoryCount] = useState(0);
 
+  const budgetNumber = Math.max(0, Number(dailyBudget.replace(',', '.')) || 0);
+
   useFocusEffect(
     useCallback(() => {
       countResearches()
         .then(setHistoryCount)
         .catch(() => setHistoryCount(0));
-    }, []),
+      if (settings.provider === 'direct') {
+        getLocalStats(settings.dailyBudgetUsd)
+          .then(setStats)
+          .catch(() => setStats(null));
+      }
+    }, [settings.provider, settings.dailyBudgetUsd]),
   );
-
-  const edited = {
-    ...settings,
-    apiUrl: apiUrl.trim().replace(/\/+$/, ''),
-    token: token.trim(),
-  };
 
   const testConnection = async () => {
     setTesting(true);
     setProbe(null);
     try {
-      const health = await getHealth(edited);
-      let note = '';
-      if (!edited.token) {
-        note = ' · sin token: las investigaciones darán 401';
+      if (provider === 'direct') {
+        const client = new DeepSeekClient(deepseekKey);
+        await client.checkKey();
+        const balance = await client.balance();
+        setStats(await getLocalStats(budgetNumber));
+        setProbe({
+          ok: true,
+          text: balance
+            ? `Conectado a DeepSeek · saldo ${balance.total} ${balance.currency}`
+            : 'Conectado a DeepSeek.',
+        });
       } else {
-        try {
-          const usage = await getStats(edited);
-          setStats(usage);
-        } catch (error) {
-          if (error instanceof ApiError && error.code === 'unauthorized') {
-            note = ' · token incorrecto';
-          } else {
-            throw error;
+        const probeSettings = {
+          ...settings,
+          provider,
+          deepseekKey,
+          apiUrl,
+          token,
+          dailyBudgetUsd: budgetNumber,
+        };
+        const health = await getHealth(probeSettings);
+        let note = '';
+        if (!token.trim()) {
+          note = ' · sin token: las investigaciones darán 401';
+        } else {
+          try {
+            setStats(await getStats(probeSettings));
+          } catch (error) {
+            if (error instanceof ApiError && error.code === 'unauthorized') {
+              note = ' · token incorrecto';
+            } else {
+              throw error;
+            }
           }
         }
+        setProbe({
+          ok: !note.includes('incorrecto'),
+          text: `${health.mode === 'live' ? 'DeepSeek' : 'Simulado'} · v${health.version}${note}`,
+        });
       }
-      setProbe({
-        ok: !note.includes('incorrecto'),
-        text: `${health.mode === 'live' ? 'DeepSeek' : 'Simulado'} · v${health.version}${note}`,
-      });
     } catch (error) {
       setProbe({ ok: false, text: (error as Error).message });
     } finally {
@@ -89,7 +119,15 @@ export default function SettingsScreen() {
   };
 
   const save = async () => {
-    await update({ apiUrl, token, language, defaultMode });
+    await update({
+      provider,
+      deepseekKey,
+      dailyBudgetUsd: budgetNumber,
+      apiUrl,
+      token,
+      language,
+      defaultMode,
+    });
     setSavedMessage('Ajustes guardados.');
     setTimeout(() => setSavedMessage(''), 2500);
     await testConnection();
@@ -113,6 +151,20 @@ export default function SettingsScreen() {
     );
   };
 
+  const restoreDefaults = async () => {
+    await reset();
+    setProvider(defaultSettings.provider);
+    setDeepseekKey(defaultSettings.deepseekKey);
+    setDailyBudget(String(defaultSettings.dailyBudgetUsd));
+    setApiUrl(defaultSettings.apiUrl);
+    setToken(defaultSettings.token);
+    setLanguage(defaultSettings.language);
+    setDefaultMode(defaultSettings.defaultMode);
+    setProbe(null);
+    setStats(null);
+    setSavedMessage('');
+  };
+
   return (
     <Screen>
       <ScrollView
@@ -125,64 +177,143 @@ export default function SettingsScreen() {
             AJUSTES
           </AppText>
           <AppText variant="h1" style={{ marginTop: 4 }}>
-            Conexión y preferencias
+            Motor y preferencias
           </AppText>
         </View>
 
-        <Section title="Backend">
+        <Section title="Motor de investigación">
           <AppText variant="caption" muted>
-            Dirección del servidor en tu red local. En el emulador suele ser
-            10.0.2.2; en el teléfono, la IP del PC.
+            La app puede investigar por sí sola con tu clave de DeepSeek, o usar el
+            backend de tu PC. El modo directo no necesita PC encendida.
           </AppText>
-          <TextInput
-            value={apiUrl}
-            onChangeText={setApiUrl}
-            placeholder="http://192.168.1.10:8000"
-            placeholderTextColor={theme.colors.onSurfaceVariant}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.colors.surfaceContainer,
-                borderColor: theme.colors.outlineVariant,
-                color: theme.colors.onSurface,
-              },
-            ]}
-          />
-
-          <AppText variant="caption" muted style={{ marginTop: 6 }}>
-            Token de acceso (cabecera X-Atalaya-Token). Está en backend/.env como
-            ATALAYA_TOKEN.
-          </AppText>
-          <View
-            style={[
-              styles.inputRow,
-              {
-                backgroundColor: theme.colors.surfaceContainer,
-                borderColor: theme.colors.outlineVariant,
-              },
-            ]}
-          >
-            <TextInput
-              value={token}
-              onChangeText={setToken}
-              placeholder="atl_…"
-              placeholderTextColor={theme.colors.onSurfaceVariant}
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry={!showToken}
-              style={[styles.inputInner, { color: theme.colors.onSurface }]}
+          <View style={styles.chips}>
+            <Chip
+              label="Directo (DeepSeek)"
+              selected={provider === 'direct'}
+              onPress={() => setProvider('direct')}
             />
-            <Pressable onPress={() => setShowToken((value) => !value)} hitSlop={8}>
-              <Ionicons
-                name={showToken ? 'eye-off-outline' : 'eye-outline'}
-                size={18}
-                color={theme.colors.onSurfaceVariant}
-              />
-            </Pressable>
+            <Chip
+              label="PC (backend)"
+              selected={provider === 'backend'}
+              onPress={() => setProvider('backend')}
+            />
           </View>
+
+          {provider === 'direct' ? (
+            <>
+              <AppText variant="caption" muted>
+                Clave de DeepSeek. Se guarda cifrada en el teléfono y nunca se
+                incluye en el APK.
+              </AppText>
+              <View
+                style={[
+                  styles.inputRow,
+                  {
+                    backgroundColor: theme.colors.surfaceContainer,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+              >
+                <TextInput
+                  value={deepseekKey}
+                  onChangeText={setDeepseekKey}
+                  placeholder="sk-…"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry={!showSecret}
+                  style={[styles.inputInner, { color: theme.colors.onSurface }]}
+                />
+                <Pressable onPress={() => setShowSecret((value) => !value)} hitSlop={8}>
+                  <Ionicons
+                    name={showSecret ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={theme.colors.onSurfaceVariant}
+                  />
+                </Pressable>
+              </View>
+              <Pressable
+                onPress={() => openExternal('https://platform.deepseek.com/api_keys')}
+                hitSlop={8}
+              >
+                <AppText variant="caption" color="primary">
+                  Obtener una clave en platform.deepseek.com ↗
+                </AppText>
+              </Pressable>
+
+              <AppText variant="caption" muted style={{ marginTop: 8 }}>
+                Límite de gasto diario (USD). 0 significa sin límite.
+              </AppText>
+              <TextInput
+                value={dailyBudget}
+                onChangeText={setDailyBudget}
+                placeholder="2.00"
+                placeholderTextColor={theme.colors.onSurfaceVariant}
+                keyboardType="decimal-pad"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.colors.surfaceContainer,
+                    borderColor: theme.colors.outlineVariant,
+                    color: theme.colors.onSurface,
+                  },
+                ]}
+              />
+            </>
+          ) : (
+            <>
+              <AppText variant="caption" muted>
+                Dirección del backend en tu red local.
+              </AppText>
+              <TextInput
+                value={apiUrl}
+                onChangeText={setApiUrl}
+                placeholder="http://192.168.1.10:8000"
+                placeholderTextColor={theme.colors.onSurfaceVariant}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.colors.surfaceContainer,
+                    borderColor: theme.colors.outlineVariant,
+                    color: theme.colors.onSurface,
+                  },
+                ]}
+              />
+              <AppText variant="caption" muted style={{ marginTop: 6 }}>
+                Token del backend (ATALAYA_TOKEN en backend/.env).
+              </AppText>
+              <View
+                style={[
+                  styles.inputRow,
+                  {
+                    backgroundColor: theme.colors.surfaceContainer,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+              >
+                <TextInput
+                  value={token}
+                  onChangeText={setToken}
+                  placeholder="atl_…"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry={!showSecret}
+                  style={[styles.inputInner, { color: theme.colors.onSurface }]}
+                />
+                <Pressable onPress={() => setShowSecret((value) => !value)} hitSlop={8}>
+                  <Ionicons
+                    name={showSecret ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={theme.colors.onSurfaceVariant}
+                  />
+                </Pressable>
+              </View>
+            </>
+          )}
 
           <View style={styles.actions}>
             <Button label="Guardar cambios" onPress={save} />
@@ -235,7 +366,7 @@ export default function SettingsScreen() {
             {MODES.map((item) => (
               <Chip
                 key={item.id}
-                label={language === 'es' ? item.es : item.en}
+                label={item.label}
                 selected={defaultMode === item.id}
                 onPress={() => setDefaultMode(item.id)}
               />
@@ -262,13 +393,12 @@ export default function SettingsScreen() {
                     : 'sin límite'
                 }
               />
-              <Stat label="Caché" value={`${Math.round(stats.cache.hit_rate * 100)}%`} />
               <Stat label="Feedback" value={`${stats.feedback.total}`} />
+              <Stat label="Hilos" value={`${stats.threads}`} />
             </View>
           ) : (
             <AppText variant="caption" muted>
-              Pulsa «Probar conexión» para ver el gasto del día y el uso de la
-              caché.
+              Pulsa «Probar conexión» para ver el gasto del día y el uso.
             </AppText>
           )}
         </Section>
@@ -294,21 +424,10 @@ export default function SettingsScreen() {
         <Section title="Acerca de">
           <AppText variant="bodySmall" muted>
             Atalaya es una app personal para investigar en la web con fuentes
-            verificables. El motor corre en tu PC; este teléfono solo habla con él.
+            verificables. En modo directo, el teléfono habla con DeepSeek; no hay
+            servidor ni PC de por medio.
           </AppText>
-          <Pressable
-            onPress={async () => {
-              await reset();
-              setApiUrl(defaultSettings.apiUrl);
-              setToken('');
-              setLanguage('es');
-              setDefaultMode('deep');
-              setProbe(null);
-              setStats(null);
-              setSavedMessage('');
-            }}
-            hitSlop={8}
-          >
+          <Pressable onPress={restoreDefaults} hitSlop={8}>
             <AppText variant="caption" color="primary">
               Restaurar valores por defecto
             </AppText>

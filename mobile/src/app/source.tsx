@@ -15,6 +15,7 @@ import { Button } from '@/components/button';
 import { Markdown } from '@/components/markdown';
 import { Screen } from '@/components/screen';
 import { getSource } from '@/lib/api';
+import { getSourceContent } from '@/lib/db';
 import { isProbablyPdf, openExternal } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { useTheme } from '@/theme';
@@ -47,22 +48,28 @@ export default function SourceScreen() {
       return;
     }
     let active = true;
-    getSource(settings, sourceId)
-      .then((document) => {
+    (async () => {
+      try {
+        const document =
+          settings.provider === 'direct'
+            ? await getSourceContent(sourceId)
+            : await getSource(settings, sourceId);
+        if (!document) {
+          throw new Error('El texto de la fuente ya no está disponible.');
+        }
         if (active) {
           setContent(document.content);
         }
-      })
-      .catch((err: Error) => {
+      } catch (err) {
         if (active) {
-          setError(err.message);
+          setError((err as Error).message);
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) {
           setLoading(false);
         }
-      });
+      }
+    })();
     return () => {
       active = false;
     };

@@ -20,6 +20,7 @@ import { SourceCard } from '@/components/source-card';
 import { StageTimeline } from '@/components/stage-timeline';
 import { useResearchStream } from '@/hooks/use-research';
 import { sendFeedback } from '@/lib/api';
+import { saveLocalFeedback } from '@/lib/db';
 import { documentFromResult } from '@/lib/export';
 import { modeLabel } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
@@ -109,13 +110,22 @@ export default function ResearchScreen() {
     }
     setFeedbackSent(true);
     try {
-      await sendFeedback(settings, {
-        question,
-        rating,
-        thread_id: stream.result.thread_id,
-        mode,
-        confidence: stream.result.answer.confidence,
-      });
+      if (settings.provider === 'direct') {
+        await saveLocalFeedback({
+          question,
+          rating,
+          mode,
+          confidence: stream.result.answer.confidence,
+        });
+      } else {
+        await sendFeedback(settings, {
+          question,
+          rating,
+          thread_id: stream.result.thread_id,
+          mode,
+          confidence: stream.result.answer.confidence,
+        });
+      }
     } catch {
       setFeedbackSent(false);
     }

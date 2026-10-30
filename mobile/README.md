@@ -1,91 +1,79 @@
 # Atalaya · app Android
 
-App de investigación con streaming, fuentes citadas y biblioteca local.
+App de investigación **autónoma**: el teléfono habla directamente con DeepSeek.
+No necesita PC salvo que quieras usar el modo backend.
 React Native + Expo (SDK 58) · TypeScript · Material 3.
+
+## Cómo funciona
+
+| Modo | Qué hace | Cuándo usarlo |
+|---|---|---|
+| **Directo** (predeterminado) | El motor corre en el teléfono y llama a DeepSeek | Siempre; no depende de tu PC |
+| **PC (backend)** | La app llama al FastAPI de tu PC | Si prefieres que la clave no esté en el teléfono |
+
+En ambos modos el pipeline es el mismo: planificar → buscar → leer → redactar →
+verificar → abstenerse si no hay evidencia.
 
 ## Requisitos
 
-- Node 24+
-- El backend de Atalaya encendido y accesible desde el teléfono
-- **Expo Go** instalado en el Android
-- Teléfono y PC en la misma Wi-Fi
+- Android 8 o superior (arm64).
+- Una **clave de DeepSeek** ([platform.deepseek.com](https://platform.deepseek.com/api_keys)).
+- Para desarrollo: Node 24 y Expo Go.
 
-## Arrancar en 5 pasos
+## Instalar el APK
 
 ```powershell
-# 1. Backend (en otra terminal)
-cd ..\backend
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
+  "builds\atalaya-0.3.0-arm64.apk"
+```
 
-# 2. App
-cd ..\mobile
+Abre Atalaya → **Ajustes → Motor de investigación → Directo**, pega la clave,
+guarda y pulsa **Probar conexión**. Verás el saldo de DeepSeek si todo va bien.
+
+## Desarrollo
+
+```powershell
 npm install
-npx expo start
+npx expo start          # escanea el QR con Expo Go
+npm run typecheck
+npx eslint src
+npx expo export --platform android
 ```
 
-3. Escanea el QR con **Expo Go** (Android).
-4. En Atalaya, abre **Ajustes**:
-   - La URL se detecta sola desde Expo (`http://IP-del-PC:8000`). Si no, escríbela.
-   - Pega el **token** que está en `backend/.env` como `ATALAYA_TOKEN`.
-   - Pulsa **Guardar cambios** y luego **Probar conexión**.
-5. Vuelve a **Investigar** y haz una pregunta.
-
-> Si no conecta: comprueba que el backend escucha en `0.0.0.0`, que Windows
-> Firewall permite el puerto 8000 en redes privadas y que el teléfono está en la
-> misma red. En el emulador Android usa `http://10.0.2.2:8000`.
-
-## Comandos
+## Pruebas del motor (consumen saldo real)
 
 ```powershell
-npm run typecheck              # TypeScript
-npx eslint src                 # lint
-npx expo export --platform android   # verifica que Metro empaqueta
-npx expo-doctor                # salud de dependencias y configuración
+$env:DEEPSEEK_API_KEY = "sk-..."   # o léela de backend/.env
+npx tsx scripts/test-deepseek.ts   # chat, búsqueda, fetch y saldo
+npx tsx scripts/test-engine.ts     # pipeline completo (~$0.01)
+npx tsx scripts/test-docx.ts       # genera y valida un .docx local
 ```
 
-## APK Android
+## Qué incluye
 
-El APK está en `builds/atalaya-0.2.0-arm64.apk`. Para volver a compilarlo, sigue
-[`BUILD_ANDROID.md`](BUILD_ANDROID.md) o ejecuta:
+- **Inicio**: buscador, modos, sugerencias, recientes y estado del motor.
+- **Investigación**: streaming SSE directo de DeepSeek, etapas, consultas,
+  fuentes, citas pulsables, verificación, limitaciones y seguimiento.
+- **Fuente**: lector del texto extraído (24 h) y descarga del PDF original.
+- **Biblioteca**: historial local, búsqueda y borrado.
+- **Exportar**: PDF con `expo-print`, Word generado en el teléfono (OOXML) y
+  compartir como texto.
+- **Ajustes**: modo directo/PC, clave, límite diario, idioma, modo por defecto,
+  saldo, gasto local e historial.
+
+## APK
+
+Guía de compilación: [`BUILD_ANDROID.md`](BUILD_ANDROID.md).
 
 ```powershell
 .\scripts\build_apk.ps1
 ```
 
-Instalación por USB:
-
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
-  "builds\atalaya-0.2.0-arm64.apk"
-```
-
-## Qué incluye esta fase
-
-- **Inicio**: buscador, modos desde `/api/config`, sugerencias, recientes y
-  estado de conexión.
-- **Investigación**: streaming SSE, línea de etapas, consultas planificadas,
-  fuentes en carrusel, respuesta en Markdown con citas pulsables, banner de
-  verificación, auditoría, limitaciones, preguntas de seguimiento y feedback.
-- **Exportar**: PDF generado en el teléfono con `expo-print`, Word `.docx` desde
-  el backend y compartir como texto. Se abre desde el icono de compartir cuando
-  la investigación termina.
-- **Fuente**: lector del texto extraído (24 h en el backend) y descarga del PDF
-  original cuando la fuente es un PDF.
-- **Biblioteca**: historial local en SQLite, búsqueda y borrado.
-- **Ajustes**: URL, token (SecureStore), idioma (es/en), modo por defecto, prueba
-  de conexión, gasto del día, caché y borrado del historial.
-- **Identidad**: icono, icono adaptativo (incluido el monochrome) y splash propios,
-  generados por código en `scripts/make_icon.py`.
+La compilación se hace en `C:\atalaya\mobile` (ruta corta) porque Windows limita
+las rutas a 260 caracteres y falla al compilar el codegen nativo.
 
 ## Pendiente
 
-- APK instalable con EAS Build.
-- Tema claro (los tokens existen, pero la app está fijada en oscuro).
-- Compartir respuestas con imagen/captura y abrir enlaces internos con más contexto.
-
-## Limitaciones conocidas
-
-- Si bloqueas el teléfono o sales de la app durante una investigación larga, el
-  streaming puede congelarse. Mantén la pantalla activa en modo profundo.
-- El backend guarda el texto de las fuentes 24 h; después la app abre la URL.
-- El lector interno no procesa PDFs: se descargan desde el origen.
+- Evals con 15 preguntas y métricas de fidelidad.
+- Tema claro (tokens listos, app fijada en oscuro).
+- Sincronización opcional entre dispositivos.

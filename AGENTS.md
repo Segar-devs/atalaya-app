@@ -1,43 +1,56 @@
 # AGENTS.md — Atalaya
 
 App personal de investigación web (estilo Perplexity) con DeepSeek como motor.
-Backend en FastAPI; app móvil en React Native + Expo. **Uso personal, sin Play Store.**
 Plataforma objetivo: **Android** (teléfono personal). iOS no es requisito.
+
+Dos modos:
+
+- **Directo (predeterminado):** el motor corre en el teléfono y llama a DeepSeek.
+  La clave vive en `expo-secure-store`. No necesita PC.
+- **PC (opcional):** la app llama al backend FastAPI, que guarda la clave.
 
 ## Estructura
 
 ```
-backend/    FastAPI: pipeline, contratos, caché, gasto, feedback, lector de fuentes
-mobile/     app Android: Expo SDK 58, TypeScript, Expo Router, SQLite
-docs/       arquitectura.md, api.md, diseno.md
+backend/    FastAPI (modo PC): pipeline, contratos, caché, gasto, feedback
+mobile/     app Android: motor directo en TypeScript + UI
+docs/       arquitectura.md, api.md, motor-local.md, diseno.md
 ```
 
 ## Comandos
 
 ```powershell
-# Backend
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-uv run pytest -q
-uv run ruff check .
-
 # App
 cd mobile
 npm run typecheck
 npx eslint src
 npx expo start
-.\scripts\build_apk.ps1        # genera builds/atalaya-0.2.0-arm64.apk
+.\scripts\build_apk.ps1        # genera builds/atalaya-<version>-<abi>.apk
+
+# Motor directo (consume saldo real)
+npx tsx scripts/test-deepseek.ts
+npx tsx scripts/test-engine.ts
+npx tsx scripts/test-docx.ts
+
+# Backend (opcional)
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uv run pytest -q
+uv run ruff check .
 ```
 
 ## Reglas duras
 
-1. **La clave de DeepSeek vive solo en `backend/.env`.** Nunca en la app, nunca en Git.
-2. La app envía `X-Atalaya-Token` (guardado en `expo-secure-store`).
-3. No cambiar el contrato de `docs/api.md` sin actualizar el documento y los tests.
-4. Los tests del backend deben seguir en verde; añadir uno por cada cambio de comportamiento.
-5. Modo simulado (`MOCK_MODE=1`) para desarrollar la UI sin gastar saldo.
-6. No romper los invariantes: sin evidencia no hay respuesta; las citas siempre resuelven.
+1. **La clave de DeepSeek del modo directo vive solo en `expo-secure-store`.** Nunca
+   en el código, en `.env` del repo ni en Git. La del backend vive en
+   `backend/.env` y tampoco se versiona.
+2. En modo PC, la app envía `X-Atalaya-Token` (SecureStore).
+3. No cambiar el contrato del backend (`docs/api.md`) sin actualizar documento y tests.
+4. Los tests del backend deben seguir en verde; añadir uno por cambio de comportamiento.
+5. El motor directo debe conservar los invariantes: sin evidencia no hay respuesta,
+   las citas siempre resuelven, y las abstenciones no se cachean.
+6. Modo simulado del backend (`MOCK_MODE=1`) para probar la UI sin gastar saldo.
 
 ## Diseño (obligatorio al tocar UI)
 

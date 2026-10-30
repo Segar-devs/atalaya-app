@@ -1,5 +1,9 @@
 # Contrato de API — Atalaya
 
+> La app puede funcionar **sin backend** en modo directo (motor local contra
+> DeepSeek). Este contrato aplica al **modo PC**. Para el modo directo, ver
+> [`motor-local.md`](motor-local.md).
+
 Todo lo que la app necesita saber. Si algo de aquí cambia, es una ruptura de contrato.
 
 - Base: `http://<IP-de-tu-PC>:8000`

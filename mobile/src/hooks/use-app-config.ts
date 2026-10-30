@@ -1,26 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { getConfig } from '@/lib/api';
+import { LOCAL_CONFIG } from '@/lib/engine/config';
 import type { AppSettings } from '@/lib/settings';
 import type { AppConfig } from '@/lib/types';
 
 export function useAppConfig(settings: AppSettings) {
-  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [remoteConfig, setRemoteConfig] = useState<AppConfig | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+
+  const direct = settings.provider === 'direct';
 
   useEffect(() => {
+    if (direct) {
+      return;
+    }
     let active = true;
     getConfig(settings)
       .then((next) => {
         if (active) {
-          setConfig(next);
-          setError(null);
+          setRemoteConfig(next);
+          setRemoteError(null);
         }
       })
       .catch((err: Error) => {
         if (active) {
-          setError(err.message);
+          setRemoteError(err.message);
         }
       })
       .finally(() => {
@@ -31,19 +37,27 @@ export function useAppConfig(settings: AppSettings) {
     return () => {
       active = false;
     };
-  }, [settings]);
+  }, [settings, direct]);
 
   const reload = useCallback(() => {
+    if (direct) {
+      return;
+    }
     setLoading(true);
-    setError(null);
+    setRemoteError(null);
     getConfig(settings)
       .then((next) => {
-        setConfig(next);
-        setError(null);
+        setRemoteConfig(next);
+        setRemoteError(null);
       })
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => setRemoteError(err.message))
       .finally(() => setLoading(false));
-  }, [settings]);
+  }, [settings, direct]);
 
-  return { config, loading, error, reload };
+  return {
+    config: direct ? LOCAL_CONFIG : remoteConfig,
+    loading: direct ? false : loading,
+    error: direct ? null : remoteError,
+    reload,
+  };
 }

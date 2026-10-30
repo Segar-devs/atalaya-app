@@ -8,13 +8,11 @@ App personal de investigación web que responde como Perplexity: busca, lee, red
 
 | Componente | Estado |
 |---|---|
-| Backend (FastAPI) | ✅ Completo, endurecido y con 46 tests |
-| Motor de investigación | ✅ Planificar → Buscar → Leer → Redactar → Verificar → Entregar |
-| Contratos y verificación | ✅ 6 contratos + abstención |
-| Seguridad y límites | ✅ Token, concurrencia, frecuencia, presupuesto diario, errores tipados |
-| Calidad y control | ✅ Caché 6 h, feedback 👍/👎, lector de fuentes, exportación DOCX |
-| App móvil (Expo/Android) | ✅ Fase 2: exportación PDF/DOCX, compartir, icono y splash propios |
-| APK Android | ✅ Compilado arm64 con firma de debug; falta instalarlo en el teléfono |
+| Backend (FastAPI) | ✅ Completo, con 73 tests (modo PC opcional) |
+| Motor de investigación | ✅ Contratos, verificación, caché y abstención |
+| App móvil (Expo/Android) | ✅ **Autónoma**: motor directo contra DeepSeek, sin PC |
+| Exportación | ✅ PDF y Word generados en el teléfono |
+| APK | ✅ 0.3.0 arm64; instalar por USB |
 
 ## Estructura
 
@@ -38,13 +36,22 @@ atalaya/
 │       └── theme/            tokens y proveedor
 └── docs/
     ├── arquitectura.md       la doctrina, contrato por contrato
-    ├── api.md                contrato de API para la app móvil
+    ├── api.md                contrato del backend (modo PC)
+    ├── motor-local.md        motor autónomo en el teléfono
     └── diseno.md             sistema visual
 ```
 
 ## Arrancar
 
-**1. Backend**
+**Modo directo (recomendado, sin PC)**
+
+1. Instala el APK (ver [`mobile/README.md`](mobile/README.md)).
+2. Abre **Ajustes → Motor de investigación → Directo**.
+3. Pega tu clave de DeepSeek y pulsa **Probar conexión**.
+
+La app investiga por sí sola. No hace falta encender la PC.
+
+**Modo PC (opcional)**
 
 ```powershell
 cd backend
@@ -53,30 +60,13 @@ Copy-Item .env.example .env        # completa DEEPSEEK_API_KEY y ATALAYA_TOKEN
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-**2. App Android**
-
-```powershell
-cd mobile
-npm install
-npx expo start
-```
-
-Escanea el QR con **Expo Go** y, en Ajustes, pega el `ATALAYA_TOKEN` de
-`backend/.env`. Instrucciones completas en [`mobile/README.md`](mobile/README.md).
-
-- `GET  /api/health` → modo actual (`mock` o `live`)
-- `GET  /api/config` → modos y límites para la UI
-- `POST /api/research` → investigación con streaming SSE
-- `POST /api/research/sync` → misma investigación, respuesta completa
-- `GET  /api/threads/{id}` → hilo con turnos verificados
-
-Con `ATALAYA_TOKEN` definido, toda petición debe llevar `X-Atalaya-Token`. La clave de
-DeepSeek nunca vive en la app móvil: el teléfono solo habla con este backend.
+En la app: **Ajustes → Motor → PC**, URL `http://IP-del-PC:8000` y el
+`ATALAYA_TOKEN`. Útil si prefieres que la clave no viva en el teléfono.
 
 ## Roadmap
 
-1. **App móvil Expo** — ✅ Fase 1: Home, investigación con streaming, fuentes, biblioteca y ajustes.
-2. **Fase 2** — ✅ Exportar a PDF/Word/texto, icono y splash, compartir.
-3. **Instalación en Android** — ✅ APK arm64 compilado; instalar por USB.
+1. **App autónoma** — ✅ Motor directo contra DeepSeek, sin PC.
+2. **Exportación** — ✅ PDF y Word en el teléfono.
+3. **APK** — ✅ 0.3.0 arm64; instalación por USB.
 4. **Evals** — 15 preguntas con respuesta conocida y las 3 métricas de fidelidad.
 5. **Extras** — voz, PDF adjunto, sincronización opcional.

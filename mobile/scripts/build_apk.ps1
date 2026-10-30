@@ -69,9 +69,12 @@ try {
     $apk = Join-Path $Destination "android\app\build\outputs\apk\release\app-release.apk"
     if (-not (Test-Path $apk)) { throw "No se genero el APK" }
 
+    $appConfig = Get-Content (Join-Path $Destination "app.json") -Raw | ConvertFrom-Json
+    $version = $appConfig.expo.version
+
     $builds = Join-Path $source "builds"
     New-Item -ItemType Directory $builds -Force | Out-Null
-    $target = Join-Path $builds ("atalaya-0.2.0-" + $Abi + ".apk")
+    $target = Join-Path $builds ("atalaya-" + $version + "-" + $Abi + ".apk")
     Copy-Item $apk $target -Force
 
     Write-Host ""

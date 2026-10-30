@@ -14,7 +14,12 @@ import type { Language, Mode } from './types';
 
 const STORAGE_KEY = 'atalaya.settings.v1';
 
+export type Provider = 'direct' | 'backend';
+
 export interface AppSettings {
+  provider: Provider;
+  deepseekKey: string;
+  dailyBudgetUsd: number;
   apiUrl: string;
   token: string;
   language: Language;
@@ -36,6 +41,9 @@ function guessApiUrl(): string {
 }
 
 const defaults: AppSettings = {
+  provider: 'direct',
+  deepseekKey: '',
+  dailyBudgetUsd: 2,
   apiUrl: guessApiUrl(),
   token: '',
   language: 'es',
@@ -100,6 +108,8 @@ export function SettingsProvider({ children }: PropsWithChildren) {
       }
       next.apiUrl = url;
       next.token = next.token.trim();
+      next.deepseekKey = next.deepseekKey.trim();
+      next.dailyBudgetUsd = Math.max(0, Number(next.dailyBudgetUsd) || 0);
       setSettings(next);
       await persist(next);
     },

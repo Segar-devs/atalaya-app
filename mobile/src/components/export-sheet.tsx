@@ -12,9 +12,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   exportAndShareDocx,
   exportAndSharePdf,
+  shareFile,
   shareText,
+  DOCX_MIME,
   type ExportDocument,
 } from '@/lib/export';
+import { exportLocalDocx } from '@/lib/docx-file';
 import { useSettings } from '@/lib/settings';
 import { useTheme } from '@/theme';
 import { AppText } from './app-text';
@@ -74,12 +77,20 @@ export function ExportSheet({ visible, document, onClose }: ExportSheetProps) {
     {
       id: 'docx' as const,
       icon: 'document-text-outline' as const,
-      title: language === 'es' ? 'Word (.docx)' : 'Word (.docx)',
+      title: 'Word (.docx)',
       description:
         language === 'es'
           ? 'Editable en Word o Google Docs'
           : 'Editable in Word or Google Docs',
-      run: () => run('docx', () => exportAndShareDocx(settings, document!)),
+      run: () =>
+        run('docx', async () => {
+          if (settings.provider === 'direct') {
+            const uri = await exportLocalDocx(document!);
+            await shareFile(uri, DOCX_MIME, 'Compartir Word');
+          } else {
+            await exportAndShareDocx(settings, document!);
+          }
+        }),
     },
     {
       id: 'text' as const,
@@ -200,9 +211,13 @@ export function ExportSheet({ visible, document, onClose }: ExportSheetProps) {
           </View>
 
           <AppText variant="caption" muted center>
-            {language === 'es'
-              ? 'El PDF se genera en el teléfono; Word, en el backend.'
-              : 'PDF is generated on the phone; Word on the backend.'}
+            {settings.provider === 'direct'
+              ? language === 'es'
+                ? 'El PDF y Word se generan en el teléfono, sin conexión al backend.'
+                : 'PDF and Word are generated on the phone, without the backend.'
+              : language === 'es'
+                ? 'El PDF se genera en el teléfono; Word, en el backend.'
+                : 'PDF is generated on the phone; Word on the backend.'}
           </AppText>
         </View>
       </View>

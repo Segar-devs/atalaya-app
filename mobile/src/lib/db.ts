@@ -8,6 +8,7 @@ import type {
   Mode,
   ResearchResult,
   SavedResearch,
+  Stats,
 } from './types';
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -34,6 +35,25 @@ function database(): Promise<SQLite.SQLiteDatabase> {
         );
         CREATE INDEX IF NOT EXISTS idx_researches_created
           ON researches (created_at DESC);
+        CREATE TABLE IF NOT EXISTS source_content (
+          id TEXT PRIMARY KEY NOT NULL,
+          title TEXT NOT NULL,
+          url TEXT NOT NULL,
+          content TEXT NOT NULL,
+          stored_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS spend (
+          day TEXT PRIMARY KEY NOT NULL,
+          usd REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS feedback (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          question TEXT NOT NULL,
+          rating TEXT NOT NULL,
+          mode TEXT,
+          confidence TEXT,
+          created_at TEXT NOT NULL
+        );
       `);
       return db;
     });
@@ -160,4 +180,158 @@ export async function countResearches(): Promise<number> {
     'SELECT COUNT(*) AS total FROM researches',
   );
   return row?.total ?? 0;
+}
+
+// --------------------------------------------------------------------------
+// Caché, contenido de fuentes, gasto y feedback (motor local)
+// --------------------------------------------------------------------------
+export async function findCachedResearch(
+  question: string,
+  mode: Mode,
+  language: Language,
+  maxAgeHours = 6,
+): Promise<SavedResearch | null> {
+  const db = await database();
+  const cutoff = new Date(Date.now() - maxAgeHours * 3_600_000).toISOString();
+  const row = await db.getFirstAsync<Row>(
+    `SELECT * FROM researches
+     WHERE question = ? AND mode = ? AND language = ? AND created_at >= ?
+     ORDER BY created_at DESC LIMIT 1`,
+    question,
+    mode,
+    language,
+    cutoff,
+  );
+  return row ? toSaved(row) : null;
+}
+
+export async function saveSourceContent(
+  source: { id: string; title: string; url: string; content: string },
+): Promise<void> {
+  if (!source.id || !source.content.trim()) {
+    return;
+  }
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO source_content (id, title, url, content, stored_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    source.id,
+    source.title,
+    source.url,
+    source.content.slice(0, 40_000),
+    now,
+  );
+  const cutoff = new Date(Date.now() - 48 * 3_600_000).toISOString();
+  await db.runAsync('DELETE FROM source_content WHERE stored_at < ?', cutoff);
+}
+
+export async function getSourceContent(
+  id: string,
+  maxAgeHours = 24,
+): Promise<{ id: string; title: string; url: string; content: string; age_seconds: number } | null> {
+  const db = await database();
+  const cutoff = new Date(Date.now() - maxAgeHours * 3_600_000).toISOString();
+  const row = await db.getFirstAsync<{
+    id: string;
+    title: string;
+    url: string;
+    content: string;
+    stored_at: string;
+  }>(
+    'SELECT * FROM source_content WHERE id = ? AND stored_at >= ?',
+    id,
+    cutoff,
+  );
+  if (!row) {
+    return null;
+  }
+  return {
+    id: row.id,
+    title: row.title,
+    url: row.url,
+    content: row.content,
+    age_seconds: Math.max(
+      0,
+      Math.floor((Date.now() - new Date(row.stored_at).getTime()) / 1000),
+    ),
+  };
+}
+
+function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export async function getSpentToday(): Promise<number> {
+  const db = await database();
+  const row = await db.getFirstAsync<{ usd: number }>(
+    'SELECT usd FROM spend WHERE day = ?',
+    todayKey(),
+  );
+  return row?.usd ?? 0;
+}
+
+export async function addSpend(usd: number): Promise<void> {
+  if (usd <= 0) {
+    return;
+  }
+  const db = await database();
+  await db.runAsync(
+    `INSERT INTO spend (day, usd) VALUES (?, ?)
+     ON CONFLICT(day) DO UPDATE SET usd = usd + excluded.usd`,
+    todayKey(),
+    usd,
+  );
+}
+
+export async function saveLocalFeedback(payload: {
+  question: string;
+  rating: 'up' | 'down';
+  mode?: Mode;
+  confidence?: string;
+}): Promise<void> {
+  const db = await database();
+  await db.runAsync(
+    'INSERT INTO feedback (question, rating, mode, confidence, created_at) VALUES (?, ?, ?, ?, ?)',
+    payload.question,
+    payload.rating,
+    payload.mode ?? null,
+    payload.confidence ?? null,
+    new Date().toISOString(),
+  );
+}
+
+export async function getLocalStats(dailyLimitUsd: number): Promise<Stats> {
+  const db = await database();
+  const spent = await getSpentToday();
+  const feedbackRows = await db.getAllAsync<{ rating: string }>(
+    'SELECT rating FROM feedback',
+  );
+  const up = feedbackRows.filter((row) => row.rating === 'up').length;
+  const down = feedbackRows.filter((row) => row.rating === 'down').length;
+  const total = feedbackRows.length;
+  const contentRow = await db.getFirstAsync<{ total: number }>(
+    'SELECT COUNT(*) AS total FROM source_content',
+  );
+  const threadsRow = await db.getFirstAsync<{ total: number }>(
+    'SELECT COUNT(*) AS total FROM researches',
+  );
+
+  return {
+    spend: {
+      daily_limit_usd: dailyLimitUsd,
+      spent_today_usd: Number(spent.toFixed(6)),
+      remaining_today_usd: Math.max(0, Number((dailyLimitUsd - spent).toFixed(6))),
+      budget_enabled: dailyLimitUsd > 0,
+    },
+    cache: { entries: 0, hits: 0, misses: 0, hit_rate: 0 },
+    content: { entries: contentRow?.total ?? 0 },
+    feedback: {
+      total,
+      up,
+      down,
+      positive_rate: total ? Number((up / total).toFixed(3)) : 0,
+    },
+    threads: threadsRow?.total ?? 0,
+  };
 }
