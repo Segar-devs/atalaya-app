@@ -43,6 +43,22 @@ npx expo export --platform android   # verifica que Metro empaqueta
 npx expo-doctor                # salud de dependencias y configuración
 ```
 
+## APK Android
+
+El APK está en `builds/atalaya-0.2.0-arm64.apk`. Para volver a compilarlo, sigue
+[`BUILD_ANDROID.md`](BUILD_ANDROID.md) o ejecuta:
+
+```powershell
+.\scripts\build_apk.ps1
+```
+
+Instalación por USB:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
+  "builds\atalaya-0.2.0-arm64.apk"
+```
+
 ## Qué incluye esta fase
 
 - **Inicio**: buscador, modos desde `/api/config`, sugerencias, recientes y

@@ -27,6 +27,7 @@ cd mobile
 npm run typecheck
 npx eslint src
 npx expo start
+.\scripts\build_apk.ps1        # genera builds/atalaya-0.2.0-arm64.apk
 ```
 
 ## Reglas duras
