@@ -77,6 +77,21 @@ resuelve o una expectativa no se cumple.
 `quic` repetida salió `pass / confianza alta` en 32,9 s: la diferencia es el
 borrador, no un fallo del motor.
 
+### Módulo de documentos
+
+```powershell
+npm run eval:docs    # pipeline completo con 3 documentos de mentira
+```
+
+No toca el teléfono ni la web: inyecta documentos y fragmentos en el núcleo
+`docs-core`, que es el mismo que usa la app. Comprueba que divide la petición
+en temas, cita `[D1 pág. N]`, no deja citas sin resolver, marca el tema sin
+evidencia y no inventa páginas. Escribe `evals/docs-<fecha>.md` y sale con
+código 1 si algo falla.
+
+Resultado del 31/10/2026: **9/9**, 3 temas, 4 fragmentos, 13 citas, 0 inválidas,
+tema de delfines marcado como no encontrado, $0,001, 6,8 s.
+
 ## Capa 3 · teléfono
 
 No se puede automatizar por USB: HyperOS rechaza `adb shell input` con
@@ -117,10 +132,15 @@ la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
 
 ## Criterios de aceptación
 
-- [x] `test:local` en verde (39/39).
+- [x] `test:local` en verde (45/45).
 - [x] `eval:engine`: 0 citas sin resolver y todas las expectativas cumplidas.
+- [x] `eval:docs`: 9/9, 0 citas de documento sin resolver.
 - [x] Abstención real en preguntas sin evidencia, sin inventar fuentes.
 - [x] Instalado y verificado en el teléfono: Inicio, Biblioteca y Ajustes en 0.5.1.
+- [x] En 0.7.0: pestaña Documentos con las cuatro pestañas, estado vacío, sin
+  aviso de base de datos (FTS5 disponible).
+- [ ] En el teléfono: adjuntar un PDF y preguntar en Documentos (requiere tocar
+  el selector; HyperOS bloquea la inyección de eventos por USB).
 - [ ] En el teléfono: streaming fluido, citas correctas y exportación que abre.
   Bloqueado hasta que haya clave de DeepSeek guardada en el dispositivo.
 

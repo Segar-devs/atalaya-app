@@ -31,6 +31,7 @@ interface AnswerViewProps {
   cachedAge?: number | null;
   hideSources?: boolean;
   onCitation: (n: number) => void;
+  onDocCitation?: (doc: number, page: number | null) => void;
   onSourcePress: (source: ApiSource) => void;
   onFollowup?: (question: string) => void;
   onFeedback?: (rating: 'up' | 'down') => void;
@@ -49,6 +50,7 @@ export function AnswerView({
   cachedAge,
   hideSources,
   onCitation,
+  onDocCitation,
   onSourcePress,
   onFollowup,
   onFeedback,
@@ -128,7 +130,7 @@ export function AnswerView({
           </AppText>
         </View>
       ) : (
-        <Markdown text={markdown} onCitation={onCitation} />
+        <Markdown text={markdown} onCitation={onCitation} onDocCitation={onDocCitation} />
       )}
 
       {limitations && limitations.length > 0 ? (
@@ -172,11 +174,19 @@ export function AnswerView({
               ? 'Toca una fuente para leer lo que se extrajo y comprobar la dirección original.'
               : 'Tap a source to read the extracted text and check the original address.'}
           </AppText>
-          {sources.map((source, index) => (
-            <FadeIn key={source.id || source.url} delay={Math.min(index, 8) * 40}>
-              <SourceCard source={source} onPress={onSourcePress} />
-            </FadeIn>
-          ))}
+          {sources.map((source, index) =>
+            index < 8 ? (
+              <FadeIn key={source.id || source.url} delay={index * 40}>
+                <SourceCard source={source} onPress={onSourcePress} />
+              </FadeIn>
+            ) : (
+              <SourceCard
+                key={source.id || source.url}
+                source={source}
+                onPress={onSourcePress}
+              />
+            ),
+          )}
         </View>
       ) : null}
 

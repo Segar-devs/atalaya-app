@@ -173,6 +173,7 @@ const MODE_LABELS: Record<string, string> = {
   deep: 'profundo',
   academic: 'académico',
   news: 'noticias',
+  docs: 'documentos',
 };
 
 const CONFIDENCE_LABELS: Record<string, string> = {
@@ -251,9 +252,13 @@ export function buildDocxBytes(document: ExportDocument): Uint8Array {
   if (document.sources.length) {
     body.push(paragraph(labels.sources, 'Heading2'));
     for (const source of [...document.sources].sort((a, b) => a.n - b.n)) {
-      body.push(
-        paragraph(`[${source.n}] ${source.title} — ${source.url}`, 'Muted'),
-      );
+      const label = source.doc_index
+        ? `[D${source.doc_index} pág. ${source.page ?? '—'}]`
+        : `[${source.n}]`;
+      const detail = source.doc_index
+        ? source.title
+        : `${source.title} — ${source.url}`;
+      body.push(paragraph(`${label} ${detail}`, 'Muted'));
     }
   }
 

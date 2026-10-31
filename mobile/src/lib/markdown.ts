@@ -3,8 +3,10 @@
  * probarlo en Node con `scripts/test-local.ts`.
  *
  * Cubre solo lo que el motor produce: titulares, párrafos, listas, citas,
- * reglas, negrita, cursiva, código, enlaces y citas `[n]`.
+ * reglas, negrita, cursiva, código, enlaces y citas `[n]` o `[D1 pág. 2]`.
  */
+
+import { DOC_CITATION_SOURCE } from './doc-citations';
 
 export type Block =
   | { kind: 'heading'; level: number; text: string }
@@ -20,10 +22,15 @@ export type Token =
   | { kind: 'italic'; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'citation'; text: string; n: number }
+  | { kind: 'docCitation'; text: string; doc: number; page: number | null }
   | { kind: 'link'; text: string; url: string };
 
-export const INLINE_RE =
-  /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\d{1,2}\]|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+export const INLINE_RE = new RegExp(
+  '(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`|' +
+    DOC_CITATION_SOURCE +
+    '|\\[\\d{1,2}\\]|\\[[^\\]]+\\]\\(https?:\\/\\/[^)\\s]+\\))',
+  'g',
+);
 
 export const CITATION_RE = /\[(\d{1,2})\]/g;
 
@@ -32,6 +39,16 @@ export function parseInline(text: string): Token[] {
   const tokens: Token[] = [];
   for (const part of parts) {
     if (!part) {
+      continue;
+    }
+    const docCitation = /^\[[Dd](\d{1,2})(?:[,\s]+p(?:[áa]g)?\.?\s*(\d{1,4}))?\]$/.exec(part);
+    if (docCitation) {
+      tokens.push({
+        kind: 'docCitation',
+        text: part,
+        doc: Number(docCitation[1]),
+        page: docCitation[2] ? Number(docCitation[2]) : null,
+      });
       continue;
     }
     const citation = /^\[(\d{1,2})\]$/.exec(part);

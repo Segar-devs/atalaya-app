@@ -11,6 +11,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 
 import { buildDocxBytes } from '../src/lib/docx';
+import { sanitizeDocCitations } from '../src/lib/doc-citations';
+import { docSearchTerms, ftsQuery } from '../src/lib/doc-search';
 import {
   documentFromResult,
   documentHtml,
@@ -206,6 +208,63 @@ check('una cita de dos cifras no se parte', () => {
   ok(citation?.kind === 'citation' && citation.n === 12, 'la cita debe ser 12');
 });
 
+check('reconoce una cita de documento con su página', () => {
+  const tokens = parseInline('La norma lo exige [D1 pág. 12].');
+  eq(
+    tokens.map((token) => token.kind),
+    ['text', 'docCitation', 'text'],
+  );
+  const citation = tokens[1];
+  ok(
+    citation.kind === 'docCitation' &&
+      citation.doc === 1 &&
+      citation.page === 12,
+    'esperaba D1 pág. 12',
+  );
+});
+
+check('una cita de documento sin página no se confunde con la numérica', () => {
+  const tokens = parseInline('Ver [D2] y [3].');
+  eq(
+    tokens.map((token) => token.kind),
+    ['text', 'docCitation', 'text', 'citation', 'text'],
+  );
+});
+
+check('sanitiza citas de documentos y descarta páginas inventadas', () => {
+  const result = sanitizeDocCitations(
+    'A [D1 pág. 2], B [D1 p. 9], C [D2 pág. 4], D [D7 pág. 1].',
+    [
+      { doc: 1, page: 2 },
+      { doc: 1, page: 3 },
+      { doc: 2, page: 4 },
+    ],
+  );
+  eq(result.markdown, 'A [D1 pág. 2], B, C [D2 pág. 4], D.');
+  eq(result.used, [
+    { doc: 1, page: 2 },
+    { doc: 2, page: 4 },
+  ]);
+  eq(result.removed, 2);
+});
+
+check('una cita sin página se resuelve a la primera del documento', () => {
+  const result = sanitizeDocCitations('Según [D1].', [
+    { doc: 1, page: 5 },
+    { doc: 1, page: 8 },
+  ]);
+  eq(result.markdown, 'Según [D1 pág. 5].');
+});
+
+check('las palabras vacías no ensucian la búsqueda en documentos', () => {
+  eq(docSearchTerms('¿Qué es la administración pública y cuáles son sus ramas?'), [
+    'administración',
+    'pública',
+    'ramas',
+  ]);
+  eq(ftsQuery('¿Qué es la administración pública?'), '"administración" OR "pública"');
+});
+
 check('extrae las citas usadas sin repetir y ordenadas', () => {
   eq(citationNumbers(MARKDOWN), [1, 2, 3, 12]);
 });
@@ -307,6 +366,27 @@ check('las citas se convierten en marcas del PDF', () => {
   const html = documentHtml(DOCUMENT);
   const marks = html.match(/class="cite"/g) ?? [];
   ok(marks.length >= 4, `esperaba al menos 4 citas, hay ${marks.length}`);
+});
+
+check('el PDF conserva las citas de documentos y su página', () => {
+  const doc: ExportDocument = {
+    ...DOCUMENT,
+    markdown: '## Definición\n\nLa administración es pública [D1 pág. 2].',
+    sources: [
+      {
+        ...SOURCES[0],
+        n: 1,
+        url: 'doc://abc#pagina=2',
+        title: 'Apuntes.pdf',
+        doc_index: 1,
+        page: 2,
+      },
+    ],
+  };
+  const html = documentHtml(doc);
+  ok(html.includes('[D1 pág. 2]'), 'la cita debe aparecer en el PDF');
+  ok(html.includes('Apuntes.pdf'), 'falta el documento en la bibliografía');
+  ok(!html.includes('doc://abc'), 'no debe enlazar un esquema interno');
 });
 
 check('el HTML no deja Markdown sin convertir', () => {
@@ -440,8 +520,8 @@ check('académico exige autoridad y usa el modelo grande', () => {
   ok(POLICIES.academic.minAuthority >= 2, 'debe exigir autoridad');
   eq(POLICIES.academic.model, 'deepseek-v4-pro');
   ok(
-    POLICIES.academic.querySuffix.includes('arxiv.org'),
-    'debe restringir a fuentes académicas',
+    POLICIES.academic.querySuffix === '',
+    'académico no debe restringir la búsqueda con site: (deja el tema sin fuentes)',
   );
 });
 

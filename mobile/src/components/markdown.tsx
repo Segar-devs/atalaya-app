@@ -13,24 +13,25 @@ import { AppText } from './app-text';
 interface MarkdownProps {
   text: string;
   onCitation?: (n: number) => void;
+  onDocCitation?: (doc: number, page: number | null) => void;
   dense?: boolean;
 }
 
 type Theme = ReturnType<typeof useTheme>;
 
-export function Markdown({ text, onCitation, dense }: MarkdownProps) {
+export function Markdown({ text, onCitation, onDocCitation, dense }: MarkdownProps) {
   const theme = useTheme();
   const [head, tail] = useMemo(() => splitStreamText(text), [text]);
 
   const closed = useMemo(
-    () => renderBlocks(head, theme, onCitation, 'c'),
-    [head, theme, onCitation],
+    () => renderBlocks(head, theme, onCitation, onDocCitation, 'c'),
+    [head, theme, onCitation, onDocCitation],
   );
 
   return (
     <View style={{ gap: dense ? 8 : 12 }}>
       {closed}
-      {renderBlocks(tail, theme, onCitation, 't')}
+      {renderBlocks(tail, theme, onCitation, onDocCitation, 't')}
     </View>
   );
 }
@@ -39,6 +40,7 @@ function renderBlocks(
   text: string,
   theme: Theme,
   onCitation: ((n: number) => void) | undefined,
+  onDocCitation: ((doc: number, page: number | null) => void) | undefined,
   prefix: string,
 ): ReactNode[] {
   return parseBlocks(text).map((block, index) => {
@@ -52,14 +54,14 @@ function renderBlocks(
             variant={variant}
             style={{ marginTop: index === 0 ? 0 : theme.spacing.sm }}
           >
-            {renderInline(parseInline(block.text), theme, onCitation, key)}
+            {renderInline(parseInline(block.text), theme, onCitation, onDocCitation, key)}
           </AppText>
         );
       }
       case 'paragraph':
         return (
           <AppText key={key} variant="body">
-            {renderInline(parseInline(block.text), theme, onCitation, key)}
+            {renderInline(parseInline(block.text), theme, onCitation, onDocCitation, key)}
           </AppText>
         );
       case 'bullets':
@@ -73,6 +75,7 @@ function renderBlocks(
                     parseInline(item),
                     theme,
                     onCitation,
+                    onDocCitation,
                     `${key}-${itemIndex}`,
                   )}
                 </AppText>
@@ -93,6 +96,7 @@ function renderBlocks(
                     parseInline(item),
                     theme,
                     onCitation,
+                    onDocCitation,
                     `${key}-${itemIndex}`,
                   )}
                 </AppText>
@@ -104,7 +108,7 @@ function renderBlocks(
         return (
           <View key={key} style={[styles.quote, { borderLeftColor: theme.colors.primary }]}>
             <AppText variant="body" muted style={{ fontStyle: 'italic' }}>
-              {renderInline(parseInline(block.text), theme, onCitation, key)}
+              {renderInline(parseInline(block.text), theme, onCitation, onDocCitation, key)}
             </AppText>
           </View>
         );
@@ -125,6 +129,7 @@ function renderInline(
   tokens: Token[],
   theme: Theme,
   onCitation: ((n: number) => void) | undefined,
+  onDocCitation: ((doc: number, page: number | null) => void) | undefined,
   keyPrefix: string,
 ) {
   return tokens.map((token, index) => {
@@ -158,7 +163,10 @@ function renderInline(
         );
       case 'citation': {
         // Dos citas seguidas ([1][9]) se leían como un solo número: «19».
-        const needsSpace = index > 0 && tokens[index - 1]?.kind === 'citation';
+        const needsSpace =
+          index > 0 &&
+          (tokens[index - 1]?.kind === 'citation' ||
+            tokens[index - 1]?.kind === 'docCitation');
         return (
           <Text key={key}>
             {needsSpace ? ' ' : ''}
@@ -180,6 +188,39 @@ function renderInline(
               }}
             >
               {token.n}
+            </Text>
+          </Text>
+        );
+      }
+      case 'docCitation': {
+        const label = token.page ? `D${token.doc} p.${token.page}` : `D${token.doc}`;
+        const needsSpace =
+          index > 0 &&
+          (tokens[index - 1]?.kind === 'citation' ||
+            tokens[index - 1]?.kind === 'docCitation');
+        return (
+          <Text key={key}>
+            {needsSpace ? ' ' : ''}
+            <Text
+              accessibilityRole="link"
+              accessibilityLabel={`Documento ${token.doc}${
+                token.page ? `, página ${token.page}` : ''
+              }`}
+              accessibilityHint="Abre el fragmento del documento"
+              onPress={() => onDocCitation?.(token.doc, token.page)}
+              style={{
+                color: theme.colors.primary,
+                fontWeight: '700',
+                fontSize: 13,
+                lineHeight: 20,
+                backgroundColor: theme.colors.overlay,
+                borderRadius: 5,
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+                overflow: 'hidden',
+              }}
+            >
+              {label}
             </Text>
           </Text>
         );

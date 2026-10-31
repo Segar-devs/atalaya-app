@@ -102,7 +102,11 @@ export async function shareText(document: ExportDocument): Promise<void> {
   const sources = document.sources
     .slice()
     .sort((a, b) => a.n - b.n)
-    .map((source) => `[${source.n}] ${source.title} — ${source.url}`)
+    .map((source) =>
+      source.doc_index
+        ? `[D${source.doc_index} pág. ${source.page ?? '—'}] ${source.title}`
+        : `[${source.n}] ${source.title} — ${source.url}`,
+    )
     .join('\n');
   await Share.share({
     message: `${document.title}\n\n${document.question}\n\n${document.markdown}\n\n${

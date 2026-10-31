@@ -79,6 +79,20 @@ export default function SavedResearchScreen() {
     [item, openSource],
   );
 
+  const openDocCitation = useCallback(
+    (doc: number, page: number | null) => {
+      const source =
+        item?.sources.find(
+          (entry) =>
+            entry.doc_index === doc && (page === null || entry.page === page),
+        ) ?? item?.sources.find((entry) => entry.doc_index === doc);
+      if (source) {
+        openSource(source);
+      }
+    },
+    [item, openSource],
+  );
+
   const share = () => {
     if (!item) {
       return;
@@ -148,6 +162,7 @@ export default function SavedResearchScreen() {
             followups={item.followups}
             cachedAge={null}
             onCitation={openCitation}
+            onDocCitation={openDocCitation}
             onSourcePress={openSource}
             onFollowup={(next) =>
               router.push({

@@ -38,7 +38,8 @@ export default function SourceScreen() {
   const sourceId = first(params.id);
   const url = first(params.url);
   const title = first(params.title);
-  const isPdf = first(params.pdf) === '1' || isProbablyPdf(url);
+  const isDocFragment = url.startsWith('doc://');
+  const isPdf = !isDocFragment && (first(params.pdf) === '1' || isProbablyPdf(url));
 
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(!isPdf && Boolean(sourceId));
@@ -87,22 +88,36 @@ export default function SourceScreen() {
           <Ionicons name="close" size={22} color={theme.colors.onSurface} />
         </Pressable>
         <AppText variant="label" muted style={{ flex: 1, textAlign: 'center' }}>
-          {isPdf ? 'PDF' : 'Fuente'}
+          {isDocFragment ? 'Documento' : isPdf ? 'PDF' : 'Fuente'}
         </AppText>
-        <Pressable
-          accessibilityLabel="Abrir original"
-          onPress={() => openExternal(url)}
-          style={styles.headerButton}
-        >
-          <Ionicons name="open-outline" size={20} color={theme.colors.primary} />
-        </Pressable>
+        {isDocFragment ? (
+          <View style={styles.headerButton} />
+        ) : (
+          <Pressable
+            accessibilityLabel="Abrir original"
+            onPress={() => openExternal(url)}
+            style={styles.headerButton}
+          >
+            <Ionicons name="open-outline" size={20} color={theme.colors.primary} />
+          </Pressable>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AppText variant="h2">{title || url}</AppText>
         <AppText variant="caption" muted>
-          {url}
+          {isDocFragment
+            ? 'Fragmento extraído de tu documento. La cita indica la página.'
+            : url}
         </AppText>
+
+        {isDocFragment ? (
+          <Banner
+            tone="info"
+            title="Fragmento de tus documentos"
+            message="Este es el texto que el motor recuperó del archivo. No sale de internet."
+          />
+        ) : null}
 
         {isPdf ? (
           <View style={{ gap: 12, marginTop: 8 }}>
@@ -128,10 +143,20 @@ export default function SourceScreen() {
           <View style={{ gap: 12, marginTop: 8 }}>
             <Banner
               tone="info"
-              title="El texto ya no está disponible"
-              message="El backend guarda el contenido durante 24 horas. Puedes abrir la página original."
+              title={
+                isDocFragment
+                  ? 'El fragmento ya no está disponible'
+                  : 'El texto ya no está disponible'
+              }
+              message={
+                isDocFragment
+                  ? 'El texto extraído se conserva unas 48 horas para poder abrir las citas. Vuelve a preguntar para recuperarlo.'
+                  : 'El backend guarda el contenido durante 24 horas. Puedes abrir la página original.'
+              }
             />
-            <Button label="Abrir original" onPress={() => openExternal(url)} />
+            {isDocFragment ? null : (
+              <Button label="Abrir original" onPress={() => openExternal(url)} />
+            )}
           </View>
         ) : (
           <Markdown text={content} dense />

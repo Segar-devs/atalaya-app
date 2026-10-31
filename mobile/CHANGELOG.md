@@ -1,5 +1,38 @@
 # Cambios
 
+## 0.7.0 · 31 de octubre de 2026
+
+Módulo Documentos: un cuarto sitio de la app, con buscador propio, para
+preguntar a los archivos del teléfono sin salir a internet.
+
+- Pestaña **Documentos** junto a Investigar, Biblioteca y Ajustes.
+- Hasta **20 documentos** PDF o TXT. Se extrae el texto en el teléfono, se
+  trocea por página y se indexa con FTS5. Nada se sube a un servidor.
+- Lista de adjuntos con páginas y fragmentos, borrado con confirmación y aviso
+  claro al llegar al límite.
+- Una sola caja de pregunta: el motor reparte la petición en temas, recupera
+  fragmentos de cada uno y redacta una sección por tema, en el orden pedido.
+- Citas **`[D1 pág. 4]`**, validadas contra los fragmentos reales: una página
+  inventada se elimina antes de mostrarla.
+- Si un tema no está en los archivos, escribe «No encontrado en los documentos
+  adjuntos» en vez de rellenarlo con conocimiento del modelo.
+- La respuesta se guarda en Biblioteca y se exporta a PDF o Word con las citas
+  y la bibliografía por documento y página.
+- `npm run eval:docs` prueba el pipeline completo en Node con documentos de
+  mentira: 9/9 comprobaciones, 0 citas inválidas, ~$0,001 por consulta.
+
+## 0.6.3 · 31 de octubre de 2026
+
+- Extracción de PDF y guardado: cada documento se trocea por página y se
+  indexa en SQLite con FTS5.
+- `searchChunks()` recupera fragmentos con BM25 y devuelve vacío cuando no hay
+  coincidencias, para que el motor se abstenga en vez de inventar.
+
+## 0.6.2 · 31 de octubre de 2026
+
+- Pantalla Documentos: adjuntar PDF o TXT, extraer el texto en el teléfono y
+  mostrar páginas, caracteres y un extracto. Detecta PDF escaneado.
+
 ## 0.5.5 · 30 de octubre de 2026
 
 - Las etapas ya no mienten: «Leer» se marca hecho en todos los modos (siempre

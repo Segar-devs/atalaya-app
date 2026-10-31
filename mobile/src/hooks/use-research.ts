@@ -61,7 +61,7 @@ interface Params {
   enabled?: boolean;
 }
 
-function mapEngineError(error: unknown): ApiError {
+export function mapEngineError(error: unknown): ApiError {
   if (error instanceof ApiError) {
     return error;
   }

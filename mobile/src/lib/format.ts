@@ -6,12 +6,14 @@ export const MODE_LABELS: Record<Language, Record<string, string>> = {
     deep: 'Profundo',
     academic: 'Académico',
     news: 'Noticias',
+    docs: 'Documentos',
   },
   en: {
     quick: 'Quick',
     deep: 'Deep',
     academic: 'Academic',
     news: 'News',
+    docs: 'Documents',
   },
 };
 

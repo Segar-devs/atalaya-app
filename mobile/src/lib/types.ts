@@ -1,4 +1,4 @@
-export type Mode = 'quick' | 'deep' | 'academic' | 'news';
+export type Mode = 'quick' | 'deep' | 'academic' | 'news' | 'docs';
 export type Language = 'es' | 'en';
 export type Confidence = 'alta' | 'media' | 'baja';
 
@@ -23,6 +23,10 @@ export interface ApiSource {
   excerpt: string;
   fetched: boolean;
   is_pdf: boolean;
+  /** Solo en fuentes de documentos propios: número del documento (D1, D2…). */
+  doc_index?: number;
+  /** Solo en fuentes de documentos propios: página del fragmento. */
+  page?: number;
 }
 
 export interface Citation {

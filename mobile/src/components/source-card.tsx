@@ -40,7 +40,7 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
             variant="caption"
             style={{ color: theme.colors.onPrimaryContainer, fontWeight: '700' }}
           >
-            {source.n}
+            {source.doc_index ? `D${source.doc_index}` : source.n}
           </AppText>
         </View>
         {source.is_pdf ? (
@@ -60,7 +60,7 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
         ) : null}
         <View style={{ flex: 1 }} />
         <Ionicons
-          name="open-outline"
+          name={source.doc_index ? 'reader-outline' : 'open-outline'}
           size={14}
           color={theme.colors.onSurfaceVariant}
         />
@@ -71,7 +71,9 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
       </AppText>
 
       <AppText variant="caption" muted numberOfLines={1}>
-        {source.domain}
+        {source.doc_index
+          ? `Documento propio · pág. ${source.page ?? '—'}`
+          : `${source.domain}${source.published ? ` · ${source.published.slice(0, 10)}` : ''}`}
       </AppText>
 
       {!compact ? (
@@ -81,7 +83,9 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
           numberOfLines={1}
           style={[styles.url, { color: theme.colors.tertiary }]}
         >
-          {source.url.replace(/^https?:\/\//, '')}
+          {source.doc_index
+            ? 'Fragmento extraído · toca para leerlo'
+            : source.url.replace(/^https?:\/\//, '')}
         </AppText>
       ) : null}
     </PressableScale>

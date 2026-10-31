@@ -12,6 +12,7 @@ import type {
   ResearchResult,
   SavedResearch,
 } from './types';
+import { DOC_CITATION_SOURCE } from './doc-citations';
 
 export const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -100,8 +101,12 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-const INLINE_RE =
-  /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\d{1,2}\]|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+const INLINE_RE = new RegExp(
+  '(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`|' +
+    DOC_CITATION_SOURCE +
+    '|\\[\\d{1,2}\\]|\\[[^\\]]+\\]\\(https?:\\/\\/[^)\\s]+\\))',
+  'g',
+);
 
 function inlineHtml(text: string): string {
   return text
@@ -109,6 +114,12 @@ function inlineHtml(text: string): string {
     .map((part) => {
       if (!part) {
         return '';
+      }
+      const docCitation = /^\[[Dd](\d{1,2})(?:[,\s]+p(?:[áa]g)?\.?\s*(\d{1,4}))?\]$/.exec(part);
+      if (docCitation) {
+        return `<span class="cite">[D${docCitation[1]}${
+          docCitation[2] ? ` pág. ${docCitation[2]}` : ''
+        }]</span>`;
       }
       const citation = /^\[(\d{1,2})\]$/.exec(part);
       if (citation) {
@@ -206,8 +217,14 @@ function markdownHtml(markdown: string): string {
 }
 
 const MODE_LABELS: Record<Language, Record<string, string>> = {
-  es: { quick: 'rápido', deep: 'profundo', academic: 'académico', news: 'noticias' },
-  en: { quick: 'quick', deep: 'deep', academic: 'academic', news: 'news' },
+  es: {
+    quick: 'rápido',
+    deep: 'profundo',
+    academic: 'académico',
+    news: 'noticias',
+    docs: 'documentos',
+  },
+  en: { quick: 'quick', deep: 'deep', academic: 'academic', news: 'news', docs: 'documents' },
 };
 
 const CONFIDENCE_LABELS: Record<Language, Record<string, string>> = {
@@ -250,14 +267,19 @@ export function documentHtml(document: ExportDocument): string {
   const sources = document.sources
     .slice()
     .sort((a, b) => a.n - b.n)
-    .map(
-      (source) =>
-        `<div class="source"><span class="n">[${source.n}]</span> ${escapeHtml(
-          source.title,
-        )} — <a href="${escapeHtml(source.url)}">${escapeHtml(source.url)}</a>${
-          source.is_pdf ? ' <span class="pdf">PDF</span>' : ''
-        }</div>`,
-    )
+    .map((source) => {
+      const label = source.doc_index
+        ? `[D${source.doc_index} pág. ${source.page ?? '—'}]`
+        : `[${source.n}]`;
+      const detail = source.doc_index
+        ? escapeHtml(source.title)
+        : `${escapeHtml(source.title)} — <a href="${escapeHtml(source.url)}">${escapeHtml(
+            source.url,
+          )}</a>`;
+      return `<div class="source"><span class="n">${label}</span> ${detail}${
+        source.is_pdf && !source.doc_index ? ' <span class="pdf">PDF</span>' : ''
+      }</div>`;
+    })
     .join('');
 
   const limitations = document.limitations.length

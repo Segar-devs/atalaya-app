@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 
+import { ftsQuery } from './doc-search';
 import type {
   ApiSource,
   Citation,
@@ -54,6 +55,35 @@ function database(): Promise<SQLite.SQLiteDatabase> {
           confidence TEXT,
           created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS documents (
+          id TEXT PRIMARY KEY NOT NULL,
+          name TEXT NOT NULL,
+          pages INTEGER NOT NULL DEFAULT 0,
+          chars INTEGER NOT NULL DEFAULT 0,
+          chunk_count INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS doc_chunks (
+          id TEXT PRIMARY KEY NOT NULL,
+          document_id TEXT NOT NULL,
+          page INTEGER NOT NULL,
+          chunk_index INTEGER NOT NULL,
+          text TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_chunks_document
+          ON doc_chunks (document_id, chunk_index);
+        CREATE VIRTUAL TABLE IF NOT EXISTS doc_chunks_fts USING fts5(
+          text,
+          content='doc_chunks',
+          content_rowid='rowid'
+        );
+        CREATE TRIGGER IF NOT EXISTS doc_chunks_ai AFTER INSERT ON doc_chunks BEGIN
+          INSERT INTO doc_chunks_fts (rowid, text) VALUES (new.rowid, new.text);
+        END;
+        CREATE TRIGGER IF NOT EXISTS doc_chunks_ad AFTER DELETE ON doc_chunks BEGIN
+          INSERT INTO doc_chunks_fts (doc_chunks_fts, rowid, text)
+          VALUES ('delete', old.rowid, old.text);
+        END;
       `);
       return db;
     });
@@ -334,4 +364,230 @@ export async function getLocalStats(dailyLimitUsd: number): Promise<Stats> {
     },
     threads: threadsRow?.total ?? 0,
   };
+}
+
+// --- Documentos propios -----------------------------------------------------
+
+export interface StoredDocument {
+  id: string;
+  name: string;
+  pages: number;
+  chars: number;
+  chunks: number;
+  createdAt: string;
+}
+
+export interface DocHit {
+  documentId: string;
+  documentName: string;
+  page: number;
+  chunkIndex: number;
+  text: string;
+  score: number;
+}
+
+interface DocumentRow {
+  id: string;
+  name: string;
+  pages: number;
+  chars: number;
+  chunk_count: number;
+  created_at: string;
+}
+
+export async function saveDocument(input: {
+  id: string;
+  name: string;
+  pages: number;
+  chars: number;
+  chunks: { index: number; page: number; text: string }[];
+}): Promise<void> {
+  const db = await database();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT OR REPLACE INTO documents (id, name, pages, chars, chunk_count, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      input.id,
+      input.name,
+      input.pages,
+      input.chars,
+      input.chunks.length,
+      new Date().toISOString(),
+    );
+    for (const chunk of input.chunks) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO doc_chunks (id, document_id, page, chunk_index, text)
+         VALUES (?, ?, ?, ?, ?)`,
+        `${input.id}:${chunk.index}`,
+        input.id,
+        chunk.page,
+        chunk.index,
+        chunk.text,
+      );
+    }
+  });
+}
+
+export async function listDocuments(): Promise<StoredDocument[]> {
+  const db = await database();
+  const rows = await db.getAllAsync<DocumentRow>(
+    `SELECT * FROM documents ORDER BY created_at DESC`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    pages: row.pages,
+    chars: row.chars,
+    chunks: row.chunk_count,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function deleteDocument(id: string): Promise<void> {
+  const db = await database();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(`DELETE FROM doc_chunks WHERE document_id = ?`, id);
+    await db.runAsync(`DELETE FROM documents WHERE id = ?`, id);
+    // Los fragmentos guardados para poder abrir una cita dejan de tener sentido
+    // con el documento borrado.
+    await db.runAsync(`DELETE FROM source_content WHERE id LIKE ?`, `doc:${id}:%`);
+  });
+}
+
+/** Comprueba que la base abrió y que FTS5 está disponible en este APK. */
+export async function docsIndexAvailable(): Promise<boolean> {
+  try {
+    const db = await database();
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'doc_chunks_fts'`,
+    );
+    return Boolean(row?.name);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Primeros fragmentos de un documento (o de todos, si no se indica ninguno).
+ * Es la red de seguridad para peticiones globales del tipo «resume esto»,
+ * donde no hay términos que buscar en el texto.
+ */
+export async function firstChunks(
+  documentId: string | undefined,
+  limit = 5,
+): Promise<DocHit[]> {
+  const db = await database();
+  try {
+    const rows = documentId
+      ? await db.getAllAsync<{
+          document_id: string;
+          page: number;
+          chunk_index: number;
+          text: string;
+          name: string;
+        }>(
+          `SELECT c.document_id, c.page, c.chunk_index, c.text, d.name
+           FROM doc_chunks c
+           JOIN documents d ON d.id = c.document_id
+           WHERE c.document_id = ?
+           ORDER BY c.chunk_index
+           LIMIT ?`,
+          documentId,
+          limit,
+        )
+      : await db.getAllAsync<{
+          document_id: string;
+          page: number;
+          chunk_index: number;
+          text: string;
+          name: string;
+        }>(
+          `SELECT c.document_id, c.page, c.chunk_index, c.text, d.name
+           FROM doc_chunks c
+           JOIN documents d ON d.id = c.document_id
+           ORDER BY d.created_at DESC, c.chunk_index
+           LIMIT ?`,
+          limit,
+        );
+    return rows.map((row) => ({
+      documentId: row.document_id,
+      documentName: row.name,
+      page: row.page,
+      chunkIndex: row.chunk_index,
+      text: row.text,
+      score: 0,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fragmentos que mejor responden a la pregunta. Si no hay coincidencias
+ * léxicas, devuelve vacío: es la señal para que el motor se abstenga en vez de
+ * inventar. `documentId` limita la búsqueda a un solo archivo (una sección por
+ * documento cuando la pregunta es global).
+ */
+export async function searchChunks(
+  question: string,
+  limit = 8,
+  documentId?: string,
+): Promise<DocHit[]> {
+  const query = ftsQuery(question);
+  if (!query) {
+    return [];
+  }
+  const db = await database();
+  try {
+    const rows = documentId
+      ? await db.getAllAsync<{
+          document_id: string;
+          page: number;
+          chunk_index: number;
+          text: string;
+          name: string;
+          score: number;
+        }>(
+          `SELECT c.document_id, c.page, c.chunk_index, c.text, d.name,
+                  bm25(doc_chunks_fts) AS score
+           FROM doc_chunks_fts
+           JOIN doc_chunks c ON c.rowid = doc_chunks_fts.rowid
+           JOIN documents d ON d.id = c.document_id
+           WHERE doc_chunks_fts MATCH ? AND c.document_id = ?
+           ORDER BY score
+           LIMIT ?`,
+          query,
+          documentId,
+          limit,
+        )
+      : await db.getAllAsync<{
+          document_id: string;
+          page: number;
+          chunk_index: number;
+          text: string;
+          name: string;
+          score: number;
+        }>(
+          `SELECT c.document_id, c.page, c.chunk_index, c.text, d.name,
+                  bm25(doc_chunks_fts) AS score
+           FROM doc_chunks_fts
+           JOIN doc_chunks c ON c.rowid = doc_chunks_fts.rowid
+           JOIN documents d ON d.id = c.document_id
+           WHERE doc_chunks_fts MATCH ?
+           ORDER BY score
+           LIMIT ?`,
+          query,
+          limit,
+        );
+    return rows.map((row) => ({
+      documentId: row.document_id,
+      documentName: row.name,
+      page: row.page,
+      chunkIndex: row.chunk_index,
+      text: row.text,
+      score: row.score,
+    }));
+  } catch {
+    return [];
+  }
 }

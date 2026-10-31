@@ -91,8 +91,16 @@ function parseDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Dominios que suelen sostener una afirmación mejor que la media. */
+const PREFERRED_DOMAINS =
+  /(\.edu$|\.gov$|\.ac\.[a-z]{2}$|arxiv\.org$|acm\.org$|nature\.com$|science\.org$|ncbi\.nlm\.nih\.gov$|rfc-editor\.org$|w3\.org$|developer\.mozilla\.org$|docs\.microsoft\.com$|developer\.android\.com$|who\.int$|europa\.eu$)/i;
+
 function scoreResult(result: SearchResult, now: number): number {
   let score = Number(result.rerank_score ?? 0);
+  const host = typeof result.url === 'string' ? domainOf(result.url) : '';
+  if (host && PREFERRED_DOMAINS.test(`.${host}`)) {
+    score += 0.25;
+  }
   if (typeof result.authority === 'number' && result.authority >= 0) {
     score += 0.12 * result.authority;
   }
@@ -155,6 +163,17 @@ export function selectSources(results: SearchResult[], policy: Policy): EngineSo
     if (!allowedDomain(domain)) {
       continue;
     }
+    // En noticias la fecha es un corte, no una suma de puntos: un artículo de
+    // hace dos años con buena relevancia no es una noticia.
+    if (policy.recencyDays !== null) {
+      const published = parseDate(result.date);
+      if (published) {
+        const days = (now - published.getTime()) / 86_400_000;
+        if (days > policy.recencyDays) {
+          continue;
+        }
+      }
+    }
     if (typeof result.rerank_score === 'number' && result.rerank_score < policy.minRerank) {
       continue;
     }
@@ -182,12 +201,41 @@ export function selectSources(results: SearchResult[], policy: Policy): EngineSo
   const ranked = [...best.values()].sort((a, b) => b.score - a.score);
   const selected: { score: number; result: SearchResult }[] = [];
   const perDomain = new Map<string, number>();
+  const stories: string[][] = [];
+
+  // Misma noticia en cinco medios: el cable se republica y acabas citando una
+  // sola fuente cinco veces. Se queda la versión mejor puntuada (autoridad y
+  // fecha ya están en el score) y se descartan los titulares casi iguales.
+  const stopWords = new Set([
+    'para', 'como', 'este', 'esta', 'esto', 'sobre', 'entre', 'desde', 'hasta',
+    'cuando', 'donde', 'porque', 'aunque', 'tras', 'ante', 'sino', 'solo',
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'are', 'was', 'has',
+  ]);
+  const storyWords = (title: string): string[] =>
+    title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 3 && !stopWords.has(word));
+  const sameStory = (a: string[], b: string[]): boolean => {
+    if (a.length < 3 || b.length < 3) {
+      return false;
+    }
+    const setB = new Set(b);
+    const shared = a.filter((word) => setB.has(word)).length;
+    return shared / Math.min(a.length, b.length) >= 0.6;
+  };
 
   for (const item of ranked) {
     const domain = domainOf(String(item.result.url));
     if ((perDomain.get(domain) ?? 0) >= policy.domainCap) {
       continue;
     }
+    const words = storyWords(String(item.result.title ?? ''));
+    if (stories.some((kept) => sameStory(kept, words))) {
+      continue;
+    }
+    stories.push(words);
     perDomain.set(domain, (perDomain.get(domain) ?? 0) + 1);
     selected.push(item);
     if (selected.length >= policy.sourceBudget) {
