@@ -16,17 +16,12 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
-import { ApiError, getHealth, getStats } from '@/lib/api';
 import { clearResearches, countResearches, getLocalStats } from '@/lib/db';
 import { DeepSeekClient } from '@/lib/engine';
 import { LOCAL_CONFIG } from '@/lib/engine/config';
 import { formatUsd } from '@/lib/format';
 import { openExternal } from '@/lib/linking';
-import {
-  defaultSettings,
-  useSettings,
-  type Provider,
-} from '@/lib/settings';
+import { defaultSettings, useSettings } from '@/lib/settings';
 import type { Language, Mode, Stats } from '@/lib/types';
 import { useTheme } from '@/theme';
 
@@ -41,11 +36,8 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const { settings, update, reset } = useSettings();
 
-  const [provider, setProvider] = useState<Provider>(settings.provider);
   const [deepseekKey, setDeepseekKey] = useState(settings.deepseekKey);
   const [dailyBudget, setDailyBudget] = useState(String(settings.dailyBudgetUsd));
-  const [apiUrl, setApiUrl] = useState(settings.apiUrl);
-  const [token, setToken] = useState(settings.token);
   const [language, setLanguage] = useState<Language>(settings.language);
   const [defaultMode, setDefaultMode] = useState<Mode>(settings.defaultMode);
   const [showSecret, setShowSecret] = useState(false);
@@ -63,64 +55,32 @@ export default function SettingsScreen() {
       countResearches()
         .then(setHistoryCount)
         .catch(() => setHistoryCount(0));
-      if (settings.provider === 'direct') {
-        getLocalStats(settings.dailyBudgetUsd)
-          .then(setStats)
-          .catch(() => setStats(null));
-      }
-    }, [settings.provider, settings.dailyBudgetUsd]),
+      getLocalStats(settings.dailyBudgetUsd)
+        .then(setStats)
+        .catch(() => setStats(null));
+    }, [settings.dailyBudgetUsd]),
   );
 
   const testConnection = async () => {
     setTesting(true);
     setProbe(null);
     try {
-      if (provider === 'direct') {
-        const client = new DeepSeekClient(deepseekKey);
-        await client.checkKey();
-        const nextBalance = await client.balance();
-        setBalance(nextBalance);
-        setStats(await getLocalStats(budgetNumber));
-        setProbe({
-          ok: true,
-          text: nextBalance
-            ? `${language === 'es' ? 'Saldo' : 'Balance'} ${formatUsd(
-                Number(nextBalance.total),
-                language,
-              )}`
-            : language === 'es'
-              ? 'Clave válida.'
-              : 'Key is valid.',
-        });
-      } else {
-        const probeSettings = {
-          ...settings,
-          provider,
-          deepseekKey,
-          apiUrl,
-          token,
-          dailyBudgetUsd: budgetNumber,
-        };
-        const health = await getHealth(probeSettings);
-        let note = '';
-        if (!token.trim()) {
-          note = ' · sin token: las investigaciones darán 401';
-        } else {
-          try {
-            setStats(await getStats(probeSettings));
-          } catch (error) {
-            if (error instanceof ApiError && error.code === 'unauthorized') {
-              note = ' · token incorrecto';
-            } else {
-              throw error;
-            }
-          }
-        }
-        setProbe({
-          ok: !note.includes('incorrecto'),
-          text: `${health.mode === 'live' ? 'DeepSeek' : 'Simulado'} · v${health.version}${note}`,
-        });
-      }
+      const client = new DeepSeekClient(deepseekKey);
+      await client.checkKey();
+      const nextBalance = await client.balance();
+      setBalance(nextBalance);
+      setStats(await getLocalStats(budgetNumber));
+      setProbe({
+        ok: true,
+        text: nextBalance
+          ? `${language === 'es' ? 'Saldo' : 'Balance'} ${formatUsd(
+              Number(nextBalance.total),
+              language,
+            )}`
+          : language === 'es'
+            ? 'Clave válida.'
+            : 'Key is valid.',
+      });
     } catch (error) {
       setProbe({ ok: false, text: (error as Error).message });
     } finally {
@@ -130,11 +90,8 @@ export default function SettingsScreen() {
 
   const save = async () => {
     await update({
-      provider,
       deepseekKey,
       dailyBudgetUsd: budgetNumber,
-      apiUrl,
-      token,
       language,
       defaultMode,
     });
@@ -163,11 +120,8 @@ export default function SettingsScreen() {
 
   const restoreDefaults = async () => {
     await reset();
-    setProvider(defaultSettings.provider);
     setDeepseekKey(defaultSettings.deepseekKey);
     setDailyBudget(String(defaultSettings.dailyBudgetUsd));
-    setApiUrl(defaultSettings.apiUrl);
-    setToken(defaultSettings.token);
     setLanguage(defaultSettings.language);
     setDefaultMode(defaultSettings.defaultMode);
     setProbe(null);
@@ -194,137 +148,68 @@ export default function SettingsScreen() {
 
         <Section title="Motor de investigación">
           <AppText variant="caption" muted>
-            La app puede investigar por sí sola con tu clave de DeepSeek, o usar el
-            backend de tu PC. El modo directo no necesita PC encendida.
+            Atalaya investiga directamente con DeepSeek desde este teléfono.
+            No hay backend ni PC de por medio.
           </AppText>
-          <View style={styles.chips}>
-            <Chip
-              label="Directo (DeepSeek)"
-              selected={provider === 'direct'}
-              onPress={() => setProvider('direct')}
+
+          <AppText variant="caption" muted>
+            Clave de DeepSeek. Se guarda cifrada en el teléfono y nunca se
+            incluye en el APK.
+          </AppText>
+          <View
+            style={[
+              styles.inputRow,
+              {
+                backgroundColor: theme.colors.surfaceContainer,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
+          >
+            <TextInput
+              value={deepseekKey}
+              onChangeText={setDeepseekKey}
+              placeholder="sk-…"
+              placeholderTextColor={theme.colors.onSurfaceVariant}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry={!showSecret}
+              style={[styles.inputInner, { color: theme.colors.onSurface }]}
             />
-            <Chip
-              label="PC (backend)"
-              selected={provider === 'backend'}
-              onPress={() => setProvider('backend')}
-            />
+            <Pressable onPress={() => setShowSecret((value) => !value)} hitSlop={8}>
+              <Ionicons
+                name={showSecret ? 'eye-off-outline' : 'eye-outline'}
+                size={18}
+                color={theme.colors.onSurfaceVariant}
+              />
+            </Pressable>
           </View>
+          <Pressable
+            onPress={() => openExternal('https://platform.deepseek.com/api_keys')}
+            hitSlop={8}
+          >
+            <AppText variant="caption" color="primary">
+              Obtener una clave en platform.deepseek.com ↗
+            </AppText>
+          </Pressable>
 
-          {provider === 'direct' ? (
-            <>
-              <AppText variant="caption" muted>
-                Clave de DeepSeek. Se guarda cifrada en el teléfono y nunca se
-                incluye en el APK.
-              </AppText>
-              <View
-                style={[
-                  styles.inputRow,
-                  {
-                    backgroundColor: theme.colors.surfaceContainer,
-                    borderColor: theme.colors.outlineVariant,
-                  },
-                ]}
-              >
-                <TextInput
-                  value={deepseekKey}
-                  onChangeText={setDeepseekKey}
-                  placeholder="sk-…"
-                  placeholderTextColor={theme.colors.onSurfaceVariant}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry={!showSecret}
-                  style={[styles.inputInner, { color: theme.colors.onSurface }]}
-                />
-                <Pressable onPress={() => setShowSecret((value) => !value)} hitSlop={8}>
-                  <Ionicons
-                    name={showSecret ? 'eye-off-outline' : 'eye-outline'}
-                    size={18}
-                    color={theme.colors.onSurfaceVariant}
-                  />
-                </Pressable>
-              </View>
-              <Pressable
-                onPress={() => openExternal('https://platform.deepseek.com/api_keys')}
-                hitSlop={8}
-              >
-                <AppText variant="caption" color="primary">
-                  Obtener una clave en platform.deepseek.com ↗
-                </AppText>
-              </Pressable>
-
-              <AppText variant="caption" muted style={{ marginTop: 8 }}>
-                Límite de gasto diario (USD). 0 significa sin límite.
-              </AppText>
-              <TextInput
-                value={dailyBudget}
-                onChangeText={setDailyBudget}
-                placeholder="2.00"
-                placeholderTextColor={theme.colors.onSurfaceVariant}
-                keyboardType="decimal-pad"
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: theme.colors.surfaceContainer,
-                    borderColor: theme.colors.outlineVariant,
-                    color: theme.colors.onSurface,
-                  },
-                ]}
-              />
-            </>
-          ) : (
-            <>
-              <AppText variant="caption" muted>
-                Dirección del backend en tu red local.
-              </AppText>
-              <TextInput
-                value={apiUrl}
-                onChangeText={setApiUrl}
-                placeholder="http://192.168.1.10:8000"
-                placeholderTextColor={theme.colors.onSurfaceVariant}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: theme.colors.surfaceContainer,
-                    borderColor: theme.colors.outlineVariant,
-                    color: theme.colors.onSurface,
-                  },
-                ]}
-              />
-              <AppText variant="caption" muted style={{ marginTop: 6 }}>
-                Token del backend (ATALAYA_TOKEN en backend/.env).
-              </AppText>
-              <View
-                style={[
-                  styles.inputRow,
-                  {
-                    backgroundColor: theme.colors.surfaceContainer,
-                    borderColor: theme.colors.outlineVariant,
-                  },
-                ]}
-              >
-                <TextInput
-                  value={token}
-                  onChangeText={setToken}
-                  placeholder="atl_…"
-                  placeholderTextColor={theme.colors.onSurfaceVariant}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry={!showSecret}
-                  style={[styles.inputInner, { color: theme.colors.onSurface }]}
-                />
-                <Pressable onPress={() => setShowSecret((value) => !value)} hitSlop={8}>
-                  <Ionicons
-                    name={showSecret ? 'eye-off-outline' : 'eye-outline'}
-                    size={18}
-                    color={theme.colors.onSurfaceVariant}
-                  />
-                </Pressable>
-              </View>
-            </>
-          )}
+          <AppText variant="caption" muted style={{ marginTop: 8 }}>
+            Límite de gasto diario (USD). 0 significa sin límite.
+          </AppText>
+          <TextInput
+            value={dailyBudget}
+            onChangeText={setDailyBudget}
+            placeholder="2.00"
+            placeholderTextColor={theme.colors.onSurfaceVariant}
+            keyboardType="decimal-pad"
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.colors.surfaceContainer,
+                borderColor: theme.colors.outlineVariant,
+                color: theme.colors.onSurface,
+              },
+            ]}
+          />
 
           <View style={styles.actions}>
             <Button label="Guardar cambios" onPress={save} />

@@ -32,6 +32,7 @@ function database(): Promise<SQLite.SQLiteDatabase> {
           limitations TEXT NOT NULL,
           followups TEXT NOT NULL,
           cached INTEGER NOT NULL DEFAULT 0,
+          abstained INTEGER NOT NULL DEFAULT 0,
           created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_researches_created
@@ -85,6 +86,16 @@ function database(): Promise<SQLite.SQLiteDatabase> {
           VALUES ('delete', old.rowid, old.text);
         END;
       `);
+      // Bases creadas antes de 0.8.0 no tienen la columna: se añade sin perder
+      // el historial. Sirve para no reutilizar nunca una abstención como caché.
+      const columns = await db.getAllAsync<{ name: string }>(
+        'PRAGMA table_info(researches)',
+      );
+      if (!columns.some((column) => column.name === 'abstained')) {
+        await db.execAsync(
+          'ALTER TABLE researches ADD COLUMN abstained INTEGER NOT NULL DEFAULT 0',
+        );
+      }
       return db;
     });
   }
@@ -104,6 +115,7 @@ interface Row {
   limitations: string;
   followups: string;
   cached: number;
+  abstained: number;
   created_at: string;
 }
 
@@ -140,12 +152,13 @@ export async function saveResearch(
   const db = await database();
   const created = result.created_at || new Date().toISOString();
   const id = `${result.thread_id}-${created}`;
+  const abstained = result.audit?.verdict === 'abstain' ? 1 : 0;
 
   await db.runAsync(
     `INSERT OR REPLACE INTO researches
       (id, thread_id, question, mode, language, markdown, sources, citations,
-       confidence, limitations, followups, cached, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       confidence, limitations, followups, cached, abstained, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     result.thread_id,
     result.question,
@@ -158,6 +171,7 @@ export async function saveResearch(
     JSON.stringify(result.answer.limitations),
     JSON.stringify(result.answer.followups),
     result.cached ? 1 : 0,
+    abstained,
     created,
   );
   return id;
@@ -226,6 +240,7 @@ export async function findCachedResearch(
   const row = await db.getFirstAsync<Row>(
     `SELECT * FROM researches
      WHERE question = ? AND mode = ? AND language = ? AND created_at >= ?
+       AND abstained = 0
      ORDER BY created_at DESC LIMIT 1`,
     question,
     mode,

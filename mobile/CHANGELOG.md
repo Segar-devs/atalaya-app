@@ -1,5 +1,27 @@
 # Cambios
 
+## 0.8.0 · 31 de octubre de 2026
+
+Informes largos y cierre de los pendientes.
+
+- **Informe largo de 10, 30 o 60 páginas** desde Inicio. Planifica un índice,
+  reúne fuentes para todas las secciones, redacta bloque a bloque, verifica cada
+  bloque y ensambla el informe. Progreso real («sección 4 de 10») y cancelación.
+- El PDF y el Word del informe llevan **portada, índice y bibliografía**; el
+  texto se exporta sin el título duplicado.
+- Si una sección se queda sin evidencia, se dice; si la auditoría no confirma su
+  núcleo pero tiene citas, se conserva como borrador avisado en vez de borrarla.
+- **Ajustes sin modo PC:** la app investiga siempre en directo con DeepSeek. Los
+  ajustes antiguos con backend se migran solos a directo.
+- **Noticias** caducan en caché a los 90 minutos (antes 6 horas).
+- **Abstenciones fuera de la caché:** nueva columna `abstained` en SQLite para no
+  reutilizar nunca una respuesta sin evidencia.
+- **Académico** exige autoridad 3/4 o más; fuera catálogos y paquetes.
+- **Biblioteca** con `FlatList` para muchos historiales.
+- `npm run eval:report`: informe real de 10 páginas en Node. Resultado del
+  31/10/2026: 4 secciones, 4.160 palabras, 40 fuentes, 142 citas, 0 inválidas,
+  $0,022, 150 s. `test:local`: 48/48.
+
 ## 0.7.0 · 31 de octubre de 2026
 
 Módulo Documentos: un cuarto sitio de la app, con buscador propio, para

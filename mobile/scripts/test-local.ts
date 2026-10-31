@@ -17,6 +17,7 @@ import {
   documentFromResult,
   documentHtml,
   fileBase,
+  reportHeadings,
   type ExportDocument,
 } from '../src/lib/export-document';
 import { cacheAge, confidenceShort, formatUsd, trimText } from '../src/lib/format';
@@ -389,6 +390,27 @@ check('el PDF conserva las citas de documentos y su página', () => {
   ok(!html.includes('doc://abc'), 'no debe enlazar un esquema interno');
 });
 
+check('el índice del informe quita la numeración duplicada', () => {
+  eq(reportHeadings('## 1. Uno\n## 2. Dos'), ['Uno', 'Dos']);
+});
+
+check('el PDF del informe lleva portada, índice y bibliografía', () => {
+  const doc: ExportDocument = {
+    ...DOCUMENT,
+    mode: 'report',
+    title: 'Informe de prueba',
+    markdown: '# Informe de prueba\n\n## 1. Uno\n\nTexto con cita [1].\n\n## 2. Dos\n\nMás texto [1].',
+    sources: [SOURCES[0]],
+  };
+  const html = documentHtml(doc);
+  ok(html.includes('class="cover"'), 'falta la portada');
+  ok(html.includes('class="toc"'), 'falta el índice');
+  ok(html.includes('Bibliografía'), 'falta la bibliografía');
+  ok(!html.includes('<h2>1. 1.'), 'el índice no debe duplicar el número');
+  ok(!html.includes('# Informe de prueba'), 'no debe quedar el H1 del Markdown');
+  ok(!documentHtml(DOCUMENT).includes('class="cover"'), 'un informe normal no lleva portada');
+});
+
 check('el HTML no deja Markdown sin convertir', () => {
   const html = documentHtml(DOCUMENT);
   ok(!html.includes('## '), 'quedan almohadillas de título');
@@ -400,6 +422,21 @@ check('Word y PDF comparten título y fecha', () => {
   const html = documentHtml(DOCUMENT);
   ok(html.includes('30 de octubre de 2026'), 'falta la fecha en español');
   ok(html.includes('Confianza: alta'), 'falta la confianza');
+});
+
+check('el Word del informe lleva portada, índice y salto de página', () => {
+  const bytes = buildDocxBytes({
+    ...DOCUMENT,
+    mode: 'report',
+    title: 'Informe de prueba',
+    markdown: '# Informe de prueba\n\n## 1. Uno\n\nTexto [1].\n\n## 2. Dos\n\nMás texto [1].',
+    sources: [SOURCES[0]],
+  });
+  const xml = strFromU8(unzipSync(bytes)['word/document.xml']);
+  ok(xml.includes('w:br w:type="page"'), 'faltan los saltos de página');
+  ok(xml.includes('Índice'), 'falta el índice');
+  ok(xml.includes('Bibliografía'), 'falta la bibliografía');
+  ok(xml.includes('Informe de prueba'), 'falta el título');
 });
 
 console.log('\nDOCX en el dispositivo');

@@ -7,6 +7,7 @@ export const MODE_LABELS: Record<Language, Record<string, string>> = {
     academic: 'Académico',
     news: 'Noticias',
     docs: 'Documentos',
+    report: 'Informe',
   },
   en: {
     quick: 'Quick',
@@ -14,6 +15,7 @@ export const MODE_LABELS: Record<Language, Record<string, string>> = {
     academic: 'Academic',
     news: 'News',
     docs: 'Documents',
+    report: 'Report',
   },
 };
 

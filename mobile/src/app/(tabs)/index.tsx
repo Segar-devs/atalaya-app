@@ -239,6 +239,64 @@ export default function HomeScreen() {
           </PressableScale>
         </FadeIn>
 
+        <FadeIn delay={100}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={
+              language === 'es' ? 'Escribir un informe largo' : 'Write a long report'
+            }
+            accessibilityHint={
+              language === 'es'
+                ? 'Elige 10, 30 o 60 páginas con índice y bibliografía'
+                : 'Choose 10, 30 or 60 pages with table of contents and bibliography'
+            }
+            onPress={() =>
+              router.push({
+                pathname: '/report',
+                params: {
+                  ...(question.trim() ? { q: question.trim() } : {}),
+                  lang: language,
+                },
+              })
+            }
+            style={[
+              styles.reportCard,
+              {
+                backgroundColor: theme.colors.surfaceContainer,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.reportIcon,
+                { backgroundColor: theme.colors.primaryContainer },
+              ]}
+            >
+              <Ionicons
+                name="book-outline"
+                size={20}
+                color={theme.colors.onPrimaryContainer}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="subtitle">
+                {language === 'es' ? 'Informe largo' : 'Long report'}
+              </AppText>
+              <AppText variant="caption" muted>
+                {language === 'es'
+                  ? '10, 30 o 60 páginas con índice y bibliografía'
+                  : '10, 30 or 60 pages with contents and bibliography'}
+              </AppText>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={theme.colors.onSurfaceVariant}
+            />
+          </PressableScale>
+        </FadeIn>
+
         {settings.provider === 'direct' && !settings.deepseekKey.trim() ? (
           <FadeIn delay={110}>
             <Banner
@@ -391,6 +449,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  reportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  reportIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   section: { gap: 8, marginTop: 8 },
   recentRow: {

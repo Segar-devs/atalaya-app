@@ -92,6 +92,19 @@ código 1 si algo falla.
 Resultado del 31/10/2026: **9/9**, 3 temas, 4 fragmentos, 13 citas, 0 inválidas,
 tema de delfines marcado como no encontrado, $0,001, 6,8 s.
 
+### Informes largos
+
+```powershell
+npm run eval:report    # informe real de 10 páginas
+```
+
+Genera el informe completo contra DeepSeek: índice, búsqueda de fuentes,
+redacción y auditoría por sección, ensamblado y HTML con portada e índice.
+Comprueba 10 condiciones y escribe `evals/report-<fecha>.md` y `.html`.
+
+Resultado del 31/10/2026: **10/10**, 4 secciones, 4.160 palabras, 40 fuentes,
+142 citas, 0 inválidas, $0,022, 150 s.
+
 ## Capa 3 · teléfono
 
 No se puede automatizar por USB: HyperOS rechaza `adb shell input` con
@@ -132,15 +145,20 @@ la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
 
 ## Criterios de aceptación
 
-- [x] `test:local` en verde (45/45).
+- [x] `test:local` en verde (48/48).
 - [x] `eval:engine`: 0 citas sin resolver y todas las expectativas cumplidas.
 - [x] `eval:docs`: 9/9, 0 citas de documento sin resolver.
+- [x] `eval:report`: 10/10, informe de 10 páginas con 0 citas inválidas.
 - [x] Abstención real en preguntas sin evidencia, sin inventar fuentes.
 - [x] Instalado y verificado en el teléfono: Inicio, Biblioteca y Ajustes en 0.5.1.
 - [x] En 0.7.0: pestaña Documentos con las cuatro pestañas, estado vacío, sin
   aviso de base de datos (FTS5 disponible).
+- [x] En 0.8.0: Inicio con el acceso a «Informe largo», Ajustes sin modo PC,
+  Biblioteca con `FlatList` y la base migrada sin perder investigaciones.
 - [ ] En el teléfono: adjuntar un PDF y preguntar en Documentos (requiere tocar
   el selector; HyperOS bloquea la inyección de eventos por USB).
+- [ ] En el teléfono: generar un informe de 10 páginas y exportarlo (requiere
+  escribir y pulsar; HyperOS bloquea la inyección de eventos por USB).
 - [ ] En el teléfono: streaming fluido, citas correctas y exportación que abre.
   Bloqueado hasta que haya clave de DeepSeek guardada en el dispositivo.
 

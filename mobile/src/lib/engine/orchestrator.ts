@@ -119,7 +119,9 @@ export async function runLocalResearch(
     }
   }
 
-  const cached = await options.storage.findCached(question, mode, language, 6);
+  // Noticias caduca pronto: una noticia de hace seis horas puede haber cambiado.
+  const cacheHours = mode === 'news' ? 1.5 : 6;
+  const cached = await options.storage.findCached(question, mode, language, cacheHours);
   if (cached) {
     const age = Math.max(
       0,

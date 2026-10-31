@@ -1,4 +1,4 @@
-export type Mode = 'quick' | 'deep' | 'academic' | 'news' | 'docs';
+export type Mode = 'quick' | 'deep' | 'academic' | 'news' | 'docs' | 'report';
 export type Language = 'es' | 'en';
 export type Confidence = 'alta' | 'media' | 'baja';
 

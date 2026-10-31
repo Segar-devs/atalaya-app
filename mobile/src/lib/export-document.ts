@@ -101,6 +101,17 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** Secciones de un informe, a partir de sus titulares `##`. */
+export function reportHeadings(markdown: string): string[] {
+  return [...markdown.matchAll(/^##\s+(.+)$/gm)]
+    .map((match) => match[1].replace(/^\d+\.\s+/, '').trim())
+    .filter(Boolean);
+}
+
+export function stripLeadingH1(markdown: string): string {
+  return markdown.replace(/^#\s+.*\n+/, '');
+}
+
 const INLINE_RE = new RegExp(
   '(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`|' +
     DOC_CITATION_SOURCE +
@@ -223,8 +234,9 @@ const MODE_LABELS: Record<Language, Record<string, string>> = {
     academic: 'académico',
     news: 'noticias',
     docs: 'documentos',
+    report: 'informe',
   },
-  en: { quick: 'quick', deep: 'deep', academic: 'academic', news: 'news', docs: 'documents' },
+  en: { quick: 'quick', deep: 'deep', academic: 'academic', news: 'news', docs: 'documents', report: 'report' },
 };
 
 const CONFIDENCE_LABELS: Record<Language, Record<string, string>> = {
@@ -234,12 +246,16 @@ const CONFIDENCE_LABELS: Record<Language, Record<string, string>> = {
 
 export function documentHtml(document: ExportDocument): string {
   const language = document.language;
+  const isReport = document.mode === 'report';
+  const reportSections = isReport ? reportHeadings(document.markdown) : [];
   const labels =
     language === 'es'
       ? {
           kicker: 'ATALAYA · INFORME DE INVESTIGACIÓN',
           question: 'Pregunta',
-          sources: 'Fuentes',
+          sources: isReport ? 'Bibliografía' : 'Fuentes',
+          toc: 'Índice',
+          sections: 'secciones',
           limitations: 'Limitaciones',
           mode: 'Modo',
           confidence: 'Confianza',
@@ -248,7 +264,9 @@ export function documentHtml(document: ExportDocument): string {
       : {
           kicker: 'ATALAYA · RESEARCH REPORT',
           question: 'Question',
-          sources: 'Sources',
+          sources: isReport ? 'Bibliography' : 'Sources',
+          toc: 'Contents',
+          sections: 'sections',
           limitations: 'Limitations',
           mode: 'Mode',
           confidence: 'Confidence',
@@ -288,6 +306,46 @@ export function documentHtml(document: ExportDocument): string {
         .join('')}</ul></div>`
     : '';
 
+  const cover = isReport
+    ? `<section class="cover">
+  <div class="kicker">${labels.kicker}</div>
+  <h1>${escapeHtml(document.title)}</h1>
+  <p class="question">${escapeHtml(document.question)}</p>
+  <div class="meta">${dateLabel ? `${dateLabel} · ` : ''}${
+    reportSections.length
+  } ${labels.sections} · ${document.sources.length} ${
+    language === 'es' ? 'fuentes' : 'sources'
+  }</div>
+</section>`
+    : '';
+
+  const toc =
+    isReport && reportSections.length
+      ? `<section class="toc">
+  <div class="kicker">${labels.toc}</div>
+  <ol>${reportSections
+    .map((title) => `<li>${escapeHtml(title)}</li>`)
+    .join('')}<li>${labels.sources}</li></ol>
+</section>`
+      : '';
+
+  const header = isReport
+    ? ''
+    : `<div class="kicker">${labels.kicker}</div>
+  <h1>${escapeHtml(document.title)}</h1>
+  <div class="meta">
+    ${dateLabel ? `${dateLabel} · ` : ''}${labels.mode}: ${
+      MODE_LABELS[language][document.mode] ?? document.mode
+    } · ${labels.confidence}: ${CONFIDENCE_LABELS[language][document.confidence] ?? document.confidence}
+  </div>
+  <hr />
+  <div class="label">${labels.question}</div>
+  <p><em>${escapeHtml(document.question)}</em></p>`;
+
+  const bodyMarkdown = isReport
+    ? stripLeadingH1(document.markdown)
+    : document.markdown;
+
   return `<!doctype html>
 <html lang="${language}">
 <head>
@@ -325,20 +383,20 @@ export function documentHtml(document: ExportDocument): string {
   .n { color: #7A5A20; font-weight: 700; }
   .pdf { font-size: 7.5pt; color: #3F6B62; border: 0.5pt solid #3F6B62; padding: 0 3pt; border-radius: 2pt; }
   .footer { margin-top: 18pt; padding-top: 6pt; border-top: 0.5pt solid #D8D1C4; font-size: 8pt; color: #5E5A51; text-align: center; }
+  .cover { min-height: 240mm; display: flex; flex-direction: column; justify-content: center; gap: 8pt; page-break-after: always; }
+  .cover h1 { font-size: 30pt; line-height: 1.15; margin: 0; }
+  .cover .question { font-family: "Noto Serif", Georgia, serif; font-size: 13pt; color: #5E5A51; font-style: italic; margin: 4pt 0; }
+  .cover .meta { margin-top: 20pt; }
+  .toc { page-break-after: always; }
+  .toc ol { margin: 10pt 0 0 18pt; }
+  .toc li { margin-bottom: 6pt; font-size: 10.5pt; }
 </style>
 </head>
 <body>
-  <div class="kicker">${labels.kicker}</div>
-  <h1>${escapeHtml(document.title)}</h1>
-  <div class="meta">
-    ${dateLabel ? `${dateLabel} · ` : ''}${labels.mode}: ${
-      MODE_LABELS[language][document.mode] ?? document.mode
-    } · ${labels.confidence}: ${CONFIDENCE_LABELS[language][document.confidence] ?? document.confidence}
-  </div>
-  <hr />
-  <div class="label">${labels.question}</div>
-  <p><em>${escapeHtml(document.question)}</em></p>
-  ${markdownHtml(document.markdown)}
+  ${cover}
+  ${toc}
+  ${header}
+  ${markdownHtml(bodyMarkdown)}
   ${limitations}
   ${
     sources

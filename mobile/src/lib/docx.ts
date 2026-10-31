@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 
 import type { ExportDocument } from './export';
+import { reportHeadings, stripLeadingH1 } from './export-document';
 
 /** Genera un .docx válido (OOXML mínimo) sin backend ni dependencias nativas. */
 
@@ -118,6 +119,10 @@ function rule(): string {
   return '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="D8D1C4"/></w:pBdr></w:pPr></w:p>';
 }
 
+function pageBreak(): string {
+  return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+}
+
 function markdownBody(markdown: string): string {
   const blocks: string[] = [];
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
@@ -174,6 +179,7 @@ const MODE_LABELS: Record<string, string> = {
   academic: 'académico',
   news: 'noticias',
   docs: 'documentos',
+  report: 'informe',
 };
 
 const CONFIDENCE_LABELS: Record<string, string> = {
@@ -205,6 +211,8 @@ export function buildDocxBytes(document: ExportDocument): Uint8Array {
           kicker: 'ATALAYA · INFORME DE INVESTIGACIÓN',
           question: 'Pregunta',
           sources: 'Fuentes',
+          toc: 'Índice',
+          sections: 'secciones',
           limitations: 'Limitaciones',
           mode: 'Modo',
           confidence: 'Confianza',
@@ -214,6 +222,8 @@ export function buildDocxBytes(document: ExportDocument): Uint8Array {
           kicker: 'ATALAYA · RESEARCH REPORT',
           question: 'Question',
           sources: 'Sources',
+          toc: 'Contents',
+          sections: 'sections',
           limitations: 'Limitations',
           mode: 'Mode',
           confidence: 'Confidence',
@@ -225,22 +235,52 @@ export function buildDocxBytes(document: ExportDocument): Uint8Array {
     ? ''
     : created.toISOString().slice(0, 10);
 
-  const body: string[] = [
-    paragraph(labels.kicker, 'Kicker'),
-    paragraph(document.title, 'Title'),
-    paragraph(
-      `${dateLabel}  ·  ${labels.mode}: ${
-        MODE_LABELS[document.mode] ?? document.mode
-      }  ·  ${labels.confidence}: ${
-        CONFIDENCE_LABELS[document.confidence] ?? document.confidence
-      }`,
-      'Muted',
-    ),
-    rule(),
-    paragraph(labels.question.toUpperCase(), 'Kicker'),
-    paragraph(document.question, 'Quote'),
-    markdownBody(document.markdown),
-  ];
+  const isReport = document.mode === 'report';
+  const headings = isReport ? reportHeadings(document.markdown) : [];
+  const sourcesLabel = isReport
+    ? language === 'es'
+      ? 'Bibliografía'
+      : 'Bibliography'
+    : labels.sources;
+
+  const body: string[] = [];
+
+  if (isReport) {
+    body.push(
+      paragraph(labels.kicker, 'Kicker'),
+      paragraph(document.title, 'Title'),
+      paragraph(document.question, 'Quote'),
+      paragraph(
+        `${dateLabel}  ·  ${headings.length} ${labels.sections}  ·  ${document.sources.length} ${
+          language === 'es' ? 'fuentes' : 'sources'
+        }`,
+        'Muted',
+      ),
+      pageBreak(),
+      paragraph(labels.toc, 'Heading2'),
+      ...headings.map((title, index) => paragraph(`${index + 1}. ${title}`, 'Muted')),
+      paragraph(sourcesLabel, 'Muted'),
+      pageBreak(),
+      markdownBody(stripLeadingH1(document.markdown)),
+    );
+  } else {
+    body.push(
+      paragraph(labels.kicker, 'Kicker'),
+      paragraph(document.title, 'Title'),
+      paragraph(
+        `${dateLabel}  ·  ${labels.mode}: ${
+          MODE_LABELS[document.mode] ?? document.mode
+        }  ·  ${labels.confidence}: ${
+          CONFIDENCE_LABELS[document.confidence] ?? document.confidence
+        }`,
+        'Muted',
+      ),
+      rule(),
+      paragraph(labels.question.toUpperCase(), 'Kicker'),
+      paragraph(document.question, 'Quote'),
+      markdownBody(document.markdown),
+    );
+  }
 
   if (document.limitations.length) {
     body.push(paragraph(labels.limitations, 'Heading2'));
@@ -250,7 +290,7 @@ export function buildDocxBytes(document: ExportDocument): Uint8Array {
   }
 
   if (document.sources.length) {
-    body.push(paragraph(labels.sources, 'Heading2'));
+    body.push(paragraph(sourcesLabel, 'Heading2'));
     for (const source of [...document.sources].sort((a, b) => a.n - b.n)) {
       const label = source.doc_index
         ? `[D${source.doc_index} pág. ${source.page ?? '—'}]`

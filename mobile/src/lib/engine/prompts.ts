@@ -45,6 +45,7 @@ export const MODE_HINTS: Record<Mode, string> = {
     'Haz entre 4 y 6 búsquedas sobre literatura científica, en inglés. No añadas operadores site:/lang:/after:, el sistema los agrega.',
   news: 'Haz 2 o 3 búsquedas sobre lo más reciente. No añadas operadores after:/site:, el sistema los agrega.',
   docs: 'Responde solo con los documentos adjuntos del usuario; no busques en la web.',
+  report: 'Planifica un informe largo por secciones, no una respuesta breve.',
 };
 
 export const PLAN_SCHEMA = `Devuelve SOLO un objeto JSON con esta forma exacta:

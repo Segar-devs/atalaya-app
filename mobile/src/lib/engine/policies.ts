@@ -71,7 +71,7 @@ export const POLICIES: Record<Mode, Policy> = {
     sourceBudget: 30,
     minSources: 2,
     minRerank: 1.5,
-    minAuthority: 2,
+    minAuthority: 3,
     fetchTop: 26,
     model: 'deepseek-v4-pro',
     thinking: true,
@@ -129,6 +129,29 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: null,
     maxRepairs: 1,
     maxOutputTokens: 12000,
+  },
+  report: {
+    // Informe largo: muchas consultas y fuentes, escritura por secciones y
+    // auditoría por bloque. El presupuesto de palabras se calcula por sección.
+    maxQueries: 24,
+    resultsPerQuery: 10,
+    sourceBudget: 40,
+    minSources: 2,
+    minRerank: 1.0,
+    minAuthority: -1,
+    fetchTop: 30,
+    model: 'deepseek-flash',
+    thinking: true,
+    effort: 'high',
+    audit: true,
+    reaudit: true,
+    planWithLlm: true,
+    maxAnswerWords: 1500,
+    domainCap: 4,
+    querySuffix: '',
+    recencyDays: null,
+    maxRepairs: 1,
+    maxOutputTokens: 6000,
   },
 };
 

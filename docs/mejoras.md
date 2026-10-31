@@ -77,5 +77,31 @@ recuperación por tema, citas `[D1 pág. 4]` validadas, abstención por tema,
 resumen por documento cuando la petición es global y exportación a PDF/Word.
 Verificado con `scripts/eval-docs.ts` (9/9, 0 citas inválidas).
 
+### Informes largos · implementado en 0.8.0 (31/10/2026)
+
+- Pantalla propia desde Inicio: 10, 30 o 60 páginas.
+- Índice planificado, búsqueda global de fuentes, redacción sección a sección
+  con progreso, verificación por bloque y ensamblado.
+- PDF/Word con portada, índice y bibliografía.
+- Si una sección no tiene evidencia se marca; si la auditoría no confirma su
+  núcleo pero tiene citas, se conserva como borrador avisado.
+- Verificado con `scripts/eval-report.ts`: 4 secciones, 4.160 palabras, 40
+  fuentes, 142 citas, 0 inválidas, $0,022, 150 s.
+
+### Ajustes retirados en 0.8.0
+
+- Se elimina el proveedor «PC (backend)» de Ajustes. La app usa siempre el motor
+  directo; los ajustes con backend guardados se migran a directo al abrir.
+- Vídeos y API de noticias siguen fuera de alcance: no hay transcripción que
+  citar y la búsqueda de DeepSeek cubre las noticias.
+
+### Verificado en el teléfono (31/10/2026, 0.8.0)
+
+- Inicio con la tarjeta «Informe largo».
+- Pantalla de informe con 10/30/60 páginas y estimación de tiempo y coste.
+- Ajustes sin ninguna opción de PC; el motor directo y la clave siguen ahí.
+- Biblioteca con `FlatList`, búsqueda, filtros y 3 investigaciones antiguas
+  conservadas tras la migración de la base.
+
 
 

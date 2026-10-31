@@ -1,6 +1,6 @@
 {
     "name":  "atalaya",
-    "version":  "0.7.0",
+    "version":  "0.8.0",
     "main":  "expo-router/entry",
     "private":  true,
     "scripts":  {
@@ -16,7 +16,8 @@
                     "test:engine":  "tsx scripts/test-engine.ts",
                     "test:docx":  "tsx scripts/test-docx.ts",
                     "eval:engine":  "tsx scripts/eval-engine.ts",
-                    "eval:docs":  "tsx scripts/eval-docs.ts"
+                    "eval:docs":  "tsx scripts/eval-docs.ts",
+                    "eval:report":  "tsx scripts/eval-report.ts"
                 },
     "dependencies":  {
                          "@expo/ui":  "~58.0.25",

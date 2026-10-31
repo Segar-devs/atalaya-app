@@ -75,6 +75,9 @@ export function SettingsProvider({ children }: PropsWithChildren) {
           setSettings({
             ...defaults,
             ...parsed,
+            // El modo PC se retiró de la app: si un ajuste antiguo lo tenía
+            // guardado, se migra al motor directo sin pedir nada al usuario.
+            provider: 'direct',
             apiUrl: (parsed.apiUrl || defaults.apiUrl).replace(/\/+$/, ''),
           });
         }
@@ -101,7 +104,7 @@ export function SettingsProvider({ children }: PropsWithChildren) {
 
   const update = useCallback(
     async (patch: Partial<AppSettings>) => {
-      const next = { ...settings, ...patch };
+      const next = { ...settings, ...patch, provider: 'direct' as const };
       let url = next.apiUrl.trim().replace(/\/+$/, '');
       if (url && !/^https?:\/\//i.test(url)) {
         url = `http://${url}`;
