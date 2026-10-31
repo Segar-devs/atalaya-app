@@ -1,5 +1,28 @@
 # Cambios
 
+## 0.5.5 · 30 de octubre de 2026
+
+- Las etapas ya no mienten: «Leer» se marca hecho en todos los modos (siempre
+  se leen fuentes) y «Verificar» sale tachado con un guion solo en rápido, que
+  es el único modo sin auditoría.
+- `[1][9]` dejaba de leerse como «19»: las citas contiguas se separan.
+- Se elimina el texto suelto «resultado guardado» que aparecía bajo el título
+  en respuestas cacheadas (se filtraba por `plan.caveats`).
+- El bloque de notas del motor pasa a llamarse «VERIFICACIÓN» para no
+  confundirse con la sección «Limitaciones» que escribe el redactor.
+
+## 0.5.4 · 30 de octubre de 2026
+
+- Respuestas más largas y con más material: profundo 950 palabras y 5 consultas
+  (antes 650 y 4), académico 1000 y 8 fuentes leídas, rápido 300, noticias 600.
+- Cada fuente entrega hasta 4200 caracteres al redactor (antes 2600).
+- Referencias al final: cada fuente muestra su URL completa.
+
+## 0.5.2 · 30 de octubre de 2026
+
+- Medido en el teléfono: rápido 321 palabras / 10,6 s · profundo 1138 palabras /
+  46,1 s sobre la misma pregunta.
+
 ## 0.5.1 · 30 de octubre de 2026
 
 - Los chips seleccionados usan latón (`primaryContainer`) en vez de verde. El

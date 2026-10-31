@@ -156,29 +156,34 @@ function renderInline(
             {token.text}
           </Text>
         );
-      case 'citation':
+      case 'citation': {
+        // Dos citas seguidas ([1][9]) se leían como un solo número: «19».
+        const needsSpace = index > 0 && tokens[index - 1]?.kind === 'citation';
         return (
-          <Text
-            key={key}
-            accessibilityRole="link"
-            accessibilityLabel={`Fuente ${token.n}`}
-            accessibilityHint="Abre el texto de la fuente"
-            onPress={() => onCitation?.(token.n)}
-            style={{
-              color: theme.colors.primary,
-              fontWeight: '700',
-              fontSize: 13,
-              lineHeight: 20,
-              backgroundColor: theme.colors.overlay,
-              borderRadius: 5,
-              paddingHorizontal: 5,
-              paddingVertical: 1,
-              overflow: 'hidden',
-            }}
-          >
-            {token.n}
+          <Text key={key}>
+            {needsSpace ? ' ' : ''}
+            <Text
+              accessibilityRole="link"
+              accessibilityLabel={`Fuente ${token.n}`}
+              accessibilityHint="Abre el texto de la fuente"
+              onPress={() => onCitation?.(token.n)}
+              style={{
+                color: theme.colors.primary,
+                fontWeight: '700',
+                fontSize: 13,
+                lineHeight: 20,
+                backgroundColor: theme.colors.overlay,
+                borderRadius: 5,
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+                overflow: 'hidden',
+              }}
+            >
+              {token.n}
+            </Text>
           </Text>
         );
+      }
       case 'link':
         return (
           <Text

@@ -81,7 +81,7 @@ function cachedResult(cached: SavedResearch, ageSeconds: number): ResearchResult
       intent: cached.question,
       language: cached.language,
       queries: [],
-      caveats: ['resultado guardado'],
+      caveats: [],
       simplified: true,
     },
     answer: {

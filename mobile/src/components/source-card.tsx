@@ -73,6 +73,17 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
       <AppText variant="caption" muted numberOfLines={1}>
         {source.domain}
       </AppText>
+
+      {!compact ? (
+        <AppText
+          variant="caption"
+          muted
+          numberOfLines={1}
+          style={[styles.url, { color: theme.colors.tertiary }]}
+        >
+          {source.url.replace(/^https?:\/\//, '')}
+        </AppText>
+      ) : null}
     </PressableScale>
   );
 }
@@ -101,4 +112,5 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   title: { minHeight: 40 },
+  url: { fontFamily: 'monospace', fontSize: 11 },
 });

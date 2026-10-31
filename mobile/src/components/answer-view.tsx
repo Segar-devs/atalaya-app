@@ -142,7 +142,12 @@ export function AnswerView({
           ]}
         >
           <AppText variant="label" muted>
-            {language === 'es' ? 'Limitaciones' : 'Limitations'}
+            {language === 'es' ? 'VERIFICACIÓN' : 'VERIFICATION'}
+          </AppText>
+          <AppText variant="caption" muted>
+            {language === 'es'
+              ? 'Cómo se comprobó esta respuesta: qué se corrigió y qué quedó sin respaldo.'
+              : 'How this answer was checked: what was corrected and what stayed unsupported.'}
           </AppText>
           {limitations.map((item, index) => (
             <View key={`lim-${index}`} style={styles.limitRow}>
@@ -161,6 +166,11 @@ export function AnswerView({
         <View style={{ gap: theme.spacing.sm }}>
           <AppText variant="label" muted>
             {language === 'es' ? 'FUENTES' : 'SOURCES'} · {sources.length}
+          </AppText>
+          <AppText variant="caption" muted>
+            {language === 'es'
+              ? 'Toca una fuente para leer lo que se extrajo y comprobar la dirección original.'
+              : 'Tap a source to read the extracted text and check the original address.'}
           </AppText>
           {sources.map((source, index) => (
             <FadeIn key={source.id || source.url} delay={Math.min(index, 8) * 40}>

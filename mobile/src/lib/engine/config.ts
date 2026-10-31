@@ -1,7 +1,7 @@
 import type { AppConfig } from '@/lib/types';
 
 export const LOCAL_CONFIG: AppConfig = {
-  version: '0.5.1',
+  version: '0.5.5',
   mode: 'live',
   auth_required: false,
   limits: {
@@ -12,14 +12,14 @@ export const LOCAL_CONFIG: AppConfig = {
   citation_pattern: '\\[(\\d{1,2})\\]',
   default_language: 'es',
   languages: [
-    { code: 'es', label: 'Español' },
+    { code: 'es', label: 'EspaÃ±ol' },
     { code: 'en', label: 'English' },
   ],
   modes: [
     {
       id: 'quick',
-      label: 'Rápido',
-      summary: 'Una búsqueda directa. Sin verificación: para datos simples.',
+      label: 'RÃ¡pido',
+      summary: 'Una bÃºsqueda directa. Sin verificaciÃ³n: para datos simples.',
       audited: false,
       typical_seconds: [7, 10],
       min_sources: 1,
@@ -27,15 +27,15 @@ export const LOCAL_CONFIG: AppConfig = {
     {
       id: 'deep',
       label: 'Profundo',
-      summary: 'Varias búsquedas, lectura de fuentes y verificación de cada afirmación.',
+      summary: 'Varias bÃºsquedas, lectura de fuentes y verificaciÃ³n de cada afirmaciÃ³n.',
       audited: true,
       typical_seconds: [30, 50],
       min_sources: 2,
     },
     {
       id: 'academic',
-      label: 'Académico',
-      summary: 'Solo literatura científica y editoriales (arXiv, Nature, PubMed…).',
+      label: 'AcadÃ©mico',
+      summary: 'Solo literatura cientÃ­fica y editoriales (arXiv, Nature, PubMedâ€¦).',
       audited: true,
       typical_seconds: [45, 60],
       min_sources: 2,
@@ -43,7 +43,7 @@ export const LOCAL_CONFIG: AppConfig = {
     {
       id: 'news',
       label: 'Noticias',
-      summary: 'Últimos 7 días, centrado en hechos recientes.',
+      summary: 'Ãšltimos 7 dÃ­as, centrado en hechos recientes.',
       audited: true,
       typical_seconds: [10, 20],
       min_sources: 2,
@@ -57,3 +57,5 @@ export const LOCAL_CONFIG: AppConfig = {
     budget_guard: true,
   },
 };
+
+

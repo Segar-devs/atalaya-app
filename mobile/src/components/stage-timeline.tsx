@@ -36,7 +36,7 @@ export function StageTimeline({ stage, mode, done, cached }: StageTimelineProps)
   const activeIndex = done ? order.length : Math.max(0, order.indexOf(normalized));
   const skipped = new Set<string>();
   if (mode === 'quick') {
-    skipped.add('reading');
+    // Rápido sí lee fuentes; lo único que no hace es la verificación.
     skipped.add('verifying');
   }
 
@@ -53,7 +53,19 @@ export function StageTimeline({ stage, mode, done, cached }: StageTimelineProps)
             : theme.colors.outlineVariant;
 
         return (
-          <View key={step.id} style={styles.step}>
+          <View
+            key={step.id}
+            style={styles.step}
+            accessibilityLabel={
+              isSkipped
+                ? `${step.label}: no se hace en modo rápido`
+                : isDone
+                  ? `${step.label}: hecho`
+                  : isActive
+                    ? `${step.label}: en curso`
+                    : `${step.label}: pendiente`
+            }
+          >
             <View style={styles.rail}>
               <View
                 style={[
@@ -76,7 +88,11 @@ export function StageTimeline({ stage, mode, done, cached }: StageTimelineProps)
                     },
                   ]}
                 >
-                  {isDone && !isSkipped ? (
+                  {isSkipped ? (
+                    <View
+                      style={[styles.dash, { backgroundColor: theme.colors.onSurfaceVariant }]}
+                    />
+                  ) : isDone ? (
                     <Ionicons name="checkmark" size={8} color={theme.colors.onSecondary} />
                   ) : null}
                 </View>
@@ -96,11 +112,14 @@ export function StageTimeline({ stage, mode, done, cached }: StageTimelineProps)
               style={{
                 color: isActive
                   ? theme.colors.primary
-                  : isDone
-                    ? theme.colors.onSurfaceVariant
-                    : theme.colors.outline,
+                  : isSkipped
+                    ? theme.colors.outline
+                    : isDone
+                      ? theme.colors.onSurfaceVariant
+                      : theme.colors.outline,
                 textAlign: 'center',
                 marginTop: 6,
+                textDecorationLine: isSkipped ? 'line-through' : 'none',
               }}
             >
               {step.label}
@@ -125,4 +144,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dash: { width: 6, height: 1.5, borderRadius: 1 },
 });

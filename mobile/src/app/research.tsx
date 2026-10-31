@@ -18,7 +18,6 @@ import { Button } from '@/components/button';
 import { ExportSheet } from '@/components/export-sheet';
 import { FadeIn, Pulse } from '@/components/motion';
 import { Screen } from '@/components/screen';
-import { SourceCard } from '@/components/source-card';
 import { StageTimeline } from '@/components/stage-timeline';
 import { useResearchStream } from '@/hooks/use-research';
 import { sendFeedback, type ApiError } from '@/lib/api';
@@ -288,28 +287,6 @@ export default function ResearchScreen() {
           </View>
         ) : null}
 
-        {stream.sources.length > 0 && stream.status !== 'streaming' ? (
-          <View style={{ gap: 8 }}>
-            <AppText variant="label" muted>
-              {language === 'es' ? 'FUENTES' : 'SOURCES'} · {stream.sources.length}
-            </AppText>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10, paddingRight: 4 }}
-            >
-              {stream.sources.map((source) => (
-                <SourceCard
-                  key={source.id || source.url}
-                  source={source}
-                  onPress={openSource}
-                  compact
-                />
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-
         {!stream.text && stream.status === 'streaming' ? (
           <FadeIn>
             <View style={styles.thinking}>
@@ -398,7 +375,6 @@ export default function ResearchScreen() {
               followups={stream.result?.answer.followups}
               audit={stream.audit}
               cachedAge={stream.cachedAge}
-              hideSources
               onCitation={openCitation}
               onSourcePress={openSource}
               onFollowup={followup}
