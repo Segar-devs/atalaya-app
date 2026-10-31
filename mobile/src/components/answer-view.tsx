@@ -267,6 +267,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 48,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
@@ -279,8 +280,8 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   iconButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',

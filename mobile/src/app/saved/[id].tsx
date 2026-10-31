@@ -1,10 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { AnswerView } from '@/components/answer-view';
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { ExportSheet } from '@/components/export-sheet';
 import { Screen } from '@/components/screen';
 import { getResearch } from '@/lib/db';
@@ -49,7 +57,7 @@ export default function SavedResearchScreen() {
     };
   }, [id]);
 
-  const openSource = (source: ApiSource) => {
+  const openSource = useCallback((source: ApiSource) => {
     router.push({
       pathname: '/source',
       params: {
@@ -59,13 +67,26 @@ export default function SavedResearchScreen() {
         pdf: source.is_pdf ? '1' : '0',
       },
     });
-  };
+  }, []);
 
-  const openCitation = (n: number) => {
-    const source = item?.sources.find((entry) => entry.n === n);
-    if (source) {
-      openSource(source);
+  const openCitation = useCallback(
+    (n: number) => {
+      const source = item?.sources.find((entry) => entry.n === n);
+      if (source) {
+        openSource(source);
+      }
+    },
+    [item, openSource],
+  );
+
+  const share = () => {
+    if (!item) {
+      return;
     }
+    Share.share({
+      message: `${item.question}\n\n${item.markdown}`.trim(),
+      title: item.question,
+    }).catch(() => undefined);
   };
 
   return (
@@ -100,9 +121,15 @@ export default function SavedResearchScreen() {
         </View>
       ) : !item ? (
         <View style={styles.center}>
-          <AppText variant="body" muted>
+          <Ionicons name="document-outline" size={36} color={theme.colors.outline} />
+          <AppText variant="subtitle" center>
             Esta investigación ya no está en la biblioteca.
           </AppText>
+          <Button
+            label="Ver biblioteca"
+            variant="secondary"
+            onPress={() => router.replace('/library')}
+          />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -129,6 +156,24 @@ export default function SavedResearchScreen() {
               })
             }
           />
+
+          <View style={styles.footerActions}>
+            <Button
+              label={item.language === 'es' ? 'Exportar' : 'Export'}
+              onPress={() => setExportOpen(true)}
+              icon={
+                <Ionicons name="download-outline" size={18} color={theme.colors.onPrimary} />
+              }
+            />
+            <Button
+              label={item.language === 'es' ? 'Compartir' : 'Share'}
+              variant="secondary"
+              onPress={share}
+              icon={
+                <Ionicons name="share-outline" size={18} color={theme.colors.onSurface} />
+              }
+            />
+          </View>
         </ScrollView>
       )}
 
@@ -143,7 +188,8 @@ export default function SavedResearchScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
-  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   content: { gap: 14, paddingBottom: 48 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
+  footerActions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', paddingTop: 4 },
 });

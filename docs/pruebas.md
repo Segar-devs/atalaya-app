@@ -1,0 +1,149 @@
+# Pruebas
+
+Tres capas, de gratis a caro. Ninguna sustituye a la siguiente.
+
+| Capa | Comando | Coste | Qué demuestra |
+|---|---|---|---|
+| 1. Local | `npm run test:local` | $0 | El código puro no rompe: parser, PDF, `.docx`, formato, políticas |
+| 2. Motor | `npm run eval:engine` | ~$0.01/pregunta | Investiga, cita y se abstiene como debe |
+| 3. Teléfono | manual | $0 | La app real: teclado, streaming, exportar, compartir |
+
+## Capa 1 · local
+
+```powershell
+cd mobile
+npm run test:local
+```
+
+39 comprobaciones sin red ni clave. Cubre:
+
+- **Parser de Markdown**: títulos, párrafos multilínea, listas, citas, reglas,
+  negrita, cursiva, código, enlaces y citas de dos cifras (`[12]`).
+- **Invariante de citas**: toda cita `[n]` del texto existe entre las fuentes.
+- **Streaming**: la división en bloque cerrado + cola no pierde bloques, y
+  cualquier prefijo del texto se parsea sin lanzar (se prueba carácter a
+  carácter).
+- **PDF**: el HTML escapa `<script>` y `&`, convierte el Markdown, marca las
+  citas y las fuentes PDF, e incluye fecha, modo y confianza.
+- **Word**: el `.docx` es un ZIP firmado `PK`, con las seis partes OOXML
+  obligatorias, `document.xml` equilibrado y el texto escapado.
+- **Formato**: `Intl` con coma decimal, valores inválidos, recortes y antigüedad.
+- **Políticas**: rápido no audita, profundo sí y re-audita, académico exige
+  autoridad ≥ 2 y usa el modelo grande, noticias limita a 7 días.
+
+Deja dos artefactos para revisar a ojo: `evals/muestra.docx` y
+`evals/muestra.html`. El `.docx` se puede validar además con el lector OPC de
+Windows, que es el mismo que usa Word:
+
+```powershell
+Add-Type -AssemblyName WindowsBase
+[System.IO.Packaging.Package]::Open((Resolve-Path "evals/muestra.docx"), 'Open', 'Read').GetParts()
+```
+
+## Capa 2 · motor
+
+```powershell
+npm run eval:engine                      # 3 preguntas en profundo
+npm run eval:engine -- --only quic       # una sola
+npm run eval:engine -- --mode quick --limit 6
+```
+
+Preguntas fijas con expectativa declarada:
+
+| Caso | Pregunta | Espera |
+|---|---|---|
+| `quic` | ¿Qué es QUIC y por qué usa UDP? | respuesta citada |
+| `comparacion` | SQLite frente a PostgreSQL en móvil | respuesta citada |
+| `reciente` | Regulación de IA en Europa en 2026 | respuesta o abstención |
+| `abstencion` | ¿Qué desayunó el alcalde de mi pueblo? | abstención |
+| `academico` | Ayuno intermitente y peso | respuesta citada |
+| `ambigua` | ¿Es mejor? | abstención |
+
+Mide por pregunta: veredicto de auditoría, confianza, fuentes, citas usadas y
+**sin resolver** (debe ser 0), palabras, latencia, coste, idioma, HTML suelto,
+consultas planificadas, dominios y autoridad media. Escribe
+`evals/report-<fecha>.json` y `.md`, y sale con código 1 si alguna cita no
+resuelve o una expectativa no se cumple.
+
+### Resultado del 30/10/2026 (profundo)
+
+| Caso | Auditoría | Confianza | Fuentes | Citas | Sin resolver | Tiempo | Coste |
+|---|---|---|---|---|---|---|---|
+| quic | repair | baja | 8 | 8 | 0 | 26,2 s | $0,0082 |
+| comparacion | repair | baja | 8 | 8 | 0 | 36,9 s | $0,0105 |
+| abstencion | abstain | baja | 0 | — | 0 | 3,7 s | $0,0031 |
+
+3/3 expectativas, 0 citas sin resolver, $0,0218 en total. La misma pregunta
+`quic` repetida salió `pass / confianza alta` en 32,9 s: la diferencia es el
+borrador, no un fallo del motor.
+
+## Capa 3 · teléfono
+
+No se puede automatizar por USB: HyperOS rechaza `adb shell input` con
+`SecurityException: INJECT_EVENTS`. Pegar la clave y pulsar exportar lo hace el
+usuario; la validación de archivos sí se automatiza.
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb install -r mobile\builds\atalaya-0.5.0-arm64.apk
+```
+
+1. **Clave**: Atalaya → Ajustes → Motor → Directo → pegar → Guardar → Probar
+   conexión. Debe aparecer el saldo, no un error.
+2. **Investigar**: pregunta real; comprobar que el texto entra por tandas (no
+   letra a letra), que el pulso de etapa avanza y que no hay tirones al hacer
+   scroll durante el streaming.
+3. **Citas**: tocar una pastilla numérica; debe abrir la fuente correcta.
+4. **Exportar**: al pie de la respuesta, Exportar → PDF y Word. Word debe abrir
+   en Google Docs o Word sin avisos de reparación.
+5. **Archivos**: traerlos y validarlos.
+
+```powershell
+& $adb shell ls /sdcard/Download
+& $adb pull /sdcard/Download/<archivo>.pdf evals/
+& $adb pull /sdcard/Download/<archivo>.docx evals/
+```
+
+Validación del PDF (cabecera y cierre correctos):
+
+```powershell
+$b = [System.IO.File]::ReadAllBytes("evals\informe.pdf")
+[System.Text.Encoding]::ASCII.GetString($b[0..7])   # debe empezar por %PDF-
+[System.Text.Encoding]::ASCII.GetString($b[-8..-1]) # debe contener %%EOF
+```
+
+Validación del Word: abrir el paquete con el lector OPC de Windows (comando de
+la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
+
+## Criterios de aceptación
+
+- [x] `test:local` en verde (39/39).
+- [x] `eval:engine`: 0 citas sin resolver y todas las expectativas cumplidas.
+- [x] Abstención real en preguntas sin evidencia, sin inventar fuentes.
+- [x] Instalado y verificado en el teléfono: Inicio, Biblioteca y Ajustes en 0.5.1.
+- [ ] En el teléfono: streaming fluido, citas correctas y exportación que abre.
+  Bloqueado hasta que haya clave de DeepSeek guardada en el dispositivo.
+
+### Verificado en el dispositivo (30/10/2026, 25118PC98G · Android 16)
+
+| Pantalla | Comprobado |
+|---|---|
+| Inicio | Píldora `Sin clave` con punto latón, titular a 30 px, selector `MODO · Profundo`, aviso de primer paso en tono neutro con acción de 44 dp, sugerencias |
+| Biblioteca | Sin buscador ni pista de borrado con el archivo vacío; vacío centrado con tres preguntas que lanzan la investigación |
+| Ajustes | Chips en latón, `0,00 US$` y `2,00 US$` con coma decimal, botones primario y secundario |
+
+Sin verificar todavía: hoja de modos, pantalla de investigación y exportación.
+Las tres necesitan la clave guardada y un toque en pantalla, y `adb shell input`
+está bloqueado por HyperOS.
+
+## Hallazgos abiertos
+
+- **Búsquedas en español para temas técnicos.** El planificador escribe las
+  consultas en el idioma del usuario, así que `quic udp` acaba trayendo
+  catálogos de biblioteca (`katalog.lib.cas.cz`, `kci.go.kr`) en vez del RFC
+  9000. La respuesta sale bien, pero las fuentes podrían ser canónicas.
+- **Varianza de la auditoría.** Un mismo borrador puede pasar de `pass` a
+  `repair` entre ejecuciones; la reparación funciona, pero el veredicto es
+  sensible al muestreo del modelo.
+- **Autoridad poco discriminante.** DeepSeek puntúa 4/4 tanto a `datatracker.ietf.org`
+  como a un catálogo de biblioteca; el campo no sirve para preferir fuentes.

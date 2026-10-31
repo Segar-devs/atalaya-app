@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -11,23 +11,38 @@ import {
 } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
 import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
-import { deleteResearch, listResearches } from '@/lib/db';
-import { formatDate, modeLabel } from '@/lib/format';
-import type { SavedResearch } from '@/lib/types';
+import { countResearches, deleteResearch, listResearches } from '@/lib/db';
+import { confidenceShort, formatDate, modeLabel } from '@/lib/format';
+import { useSettings } from '@/lib/settings';
+import type { Confidence, SavedResearch } from '@/lib/types';
 import { useTheme } from '@/theme';
+
+type Filter = 'all' | Confidence;
+
+const STARTERS = [
+  '¿Qué cambió en DeepSeek V4.1?',
+  'Compara HTTP/3 con HTTP/2',
+  '¿Qué evidencia hay sobre el ayuno intermitente?',
+];
 
 export default function LibraryScreen() {
   const theme = useTheme();
+  const { settings } = useSettings();
   const [items, setItems] = useState<SavedResearch[]>([]);
+  const [total, setTotal] = useState(0);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
 
   const load = useCallback((term: string) => {
     listResearches(term, 60)
       .then(setItems)
       .catch(() => setItems([]));
+    countResearches()
+      .then(setTotal)
+      .catch(() => undefined);
   }, []);
 
   useFocusEffect(
@@ -40,6 +55,21 @@ export default function LibraryScreen() {
     const timer = setTimeout(() => load(query), 180);
     return () => clearTimeout(timer);
   }, [query, load]);
+
+  const visible = useMemo(
+    () => (filter === 'all' ? items : items.filter((item) => item.confidence === filter)),
+    [items, filter],
+  );
+
+  const language = settings.language;
+  const hasContent = total > 0;
+
+  const start = (question: string) => {
+    router.push({
+      pathname: '/research',
+      params: { q: question, mode: settings.defaultMode, lang: language },
+    });
+  };
 
   const confirmDelete = (item: SavedResearch) => {
     Alert.alert(
@@ -72,62 +102,146 @@ export default function LibraryScreen() {
               BIBLIOTECA
             </AppText>
             <AppText variant="h1" style={{ marginTop: 4 }}>
-              {items.length > 0 ? `${items.length} investigaciones` : 'Tu archivo'}
+              {hasContent
+                ? `${total} ${total === 1 ? 'investigación' : 'investigaciones'}`
+                : 'Tu archivo'}
             </AppText>
           </View>
         </View>
 
-        <View
-          style={[
-            styles.search,
-            {
-              backgroundColor: theme.colors.surfaceContainer,
-              borderColor: theme.colors.outlineVariant,
-            },
-          ]}
-        >
-          <Ionicons name="search-outline" size={18} color={theme.colors.onSurfaceVariant} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar en tu biblioteca…"
-            placeholderTextColor={theme.colors.onSurfaceVariant}
-            style={[styles.input, { color: theme.colors.onSurface }]}
-            autoCorrect={false}
-          />
-          {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={theme.colors.onSurfaceVariant} />
-            </Pressable>
-          ) : null}
-        </View>
+        {hasContent ? (
+          <>
+            <View
+              style={[
+                styles.search,
+                {
+                  backgroundColor: theme.colors.surfaceContainer,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+            >
+              <Ionicons
+                name="search-outline"
+                size={18}
+                color={theme.colors.onSurfaceVariant}
+              />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={language === 'es' ? 'Buscar…' : 'Search…'}
+                placeholderTextColor={theme.colors.onSurfaceVariant}
+                style={[styles.input, { color: theme.colors.onSurface }]}
+                autoCorrect={false}
+              />
+              {query ? (
+                <Pressable
+                  accessibilityLabel={language === 'es' ? 'Borrar búsqueda' : 'Clear search'}
+                  onPress={() => setQuery('')}
+                  hitSlop={12}
+                >
+                  <Ionicons
+                    name="close-circle"
+                    size={18}
+                    color={theme.colors.onSurfaceVariant}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
 
-        {items.length === 0 ? (
-          <FadeIn>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filters}
+            >
+              {(['all', 'alta', 'media', 'baja'] as Filter[]).map((value) => (
+                <Chip
+                  key={value}
+                  label={
+                    value === 'all'
+                      ? language === 'es'
+                        ? 'Todas'
+                        : 'All'
+                      : confidenceShort(value, language)
+                  }
+                  selected={filter === value}
+                  onPress={() => setFilter(value)}
+                />
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
+
+        {visible.length === 0 ? (
+          <FadeIn style={styles.emptyWrap}>
             <View style={styles.empty}>
-              <Ionicons name="library-outline" size={40} color={theme.colors.outline} />
+              <Ionicons
+                name={hasContent ? 'search-outline' : 'library-outline'}
+                size={40}
+                color={theme.colors.outline}
+              />
               <AppText variant="subtitle">
-                {query ? 'Sin resultados' : 'Todavía no hay investigaciones'}
+                {hasContent
+                  ? 'Nada con ese filtro'
+                  : language === 'es'
+                    ? 'Tu archivo está vacío'
+                    : 'Your archive is empty'}
               </AppText>
               <AppText variant="bodySmall" muted center>
-                {query
-                  ? 'Prueba con otra palabra.'
-                  : 'Cuando termines una investigación se guardará aquí automáticamente.'}
+                {hasContent
+                  ? 'Cambia el filtro o la búsqueda para ver otras investigaciones.'
+                  : language === 'es'
+                    ? 'Cada investigación que termines se guarda aquí con sus fuentes. Puedes empezar con una de estas:'
+                    : 'Every research you finish is saved here with its sources. Start with one of these:'}
               </AppText>
-              {!query ? (
-                <Button
-                  label="Investigar ahora"
-                  onPress={() => router.push('/')}
-                  variant="secondary"
-                />
-              ) : null}
+
+              {hasContent ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setQuery('');
+                    setFilter('all');
+                  }}
+                  hitSlop={8}
+                >
+                  <AppText variant="label" color="primary">
+                    Quitar filtros
+                  </AppText>
+                </Pressable>
+              ) : (
+                <View style={styles.starters}>
+                  {STARTERS.map((item) => (
+                    <Pressable
+                      key={item}
+                      accessibilityRole="button"
+                      onPress={() => start(item)}
+                      style={({ pressed }) => [
+                        styles.starter,
+                        {
+                          borderColor: theme.colors.outlineVariant,
+                          backgroundColor: pressed
+                            ? theme.colors.surfaceContainer
+                            : 'transparent',
+                        },
+                      ]}
+                    >
+                      <AppText variant="bodySmall" style={{ flex: 1 }}>
+                        {item}
+                      </AppText>
+                      <Ionicons name="arrow-forward" size={15} color={theme.colors.primary} />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
           </FadeIn>
         ) : (
           <View style={{ gap: 8 }}>
-            {items.map((item, index) => (
-              <FadeIn key={item.id} delay={Math.min(index, 8) * 40}>
+            {visible.map((item, index) => (
+              <FadeIn key={item.id} delay={Math.min(index, 8) * 30}>
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.question}. ${confidenceShort(item.confidence, language)}`}
+                  accessibilityHint="Mantén pulsado para borrar"
                   onPress={() =>
                     router.push({ pathname: '/saved/[id]', params: { id: item.id } })
                   }
@@ -152,19 +266,24 @@ export default function LibraryScreen() {
                         {modeLabel(item.mode, item.language)} ·{' '}
                         {formatDate(item.createdAt, item.language)}
                       </AppText>
-                      <View
-                        style={[
-                          styles.confidenceDot,
-                          {
-                            backgroundColor:
-                              item.confidence === 'alta'
-                                ? theme.colors.secondary
-                                : item.confidence === 'baja'
-                                  ? theme.colors.error
-                                  : theme.colors.primary,
-                          },
-                        ]}
-                      />
+                      <View style={styles.confidence}>
+                        <View
+                          style={[
+                            styles.confidenceDot,
+                            {
+                              backgroundColor:
+                                item.confidence === 'alta'
+                                  ? theme.colors.secondary
+                                  : item.confidence === 'baja'
+                                    ? theme.colors.error
+                                    : theme.colors.primary,
+                            },
+                          ]}
+                        />
+                        <AppText variant="caption" muted>
+                          {confidenceShort(item.confidence, item.language)}
+                        </AppText>
+                      </View>
                     </View>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color={theme.colors.outline} />
@@ -174,16 +293,18 @@ export default function LibraryScreen() {
           </View>
         )}
 
-        <AppText variant="caption" muted style={{ textAlign: 'center', marginTop: 8 }}>
-          Mantén pulsada una investigación para borrarla.
-        </AppText>
+        {visible.length > 0 ? (
+          <AppText variant="caption" muted style={styles.hint}>
+            Mantén pulsada una investigación para borrarla.
+          </AppText>
+        ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingTop: 8, paddingBottom: 120 },
+  content: { gap: 16, paddingTop: 8, paddingBottom: 120, flexGrow: 1 },
   header: { flexDirection: 'row', alignItems: 'flex-start' },
   search: {
     flexDirection: 'row',
@@ -195,7 +316,20 @@ const styles = StyleSheet.create({
     height: 48,
   },
   input: { flex: 1, fontSize: 15 },
-  empty: { alignItems: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
+  filters: { gap: 8, paddingVertical: 2 },
+  emptyWrap: { flex: 1, justifyContent: 'center' },
+  empty: { alignItems: 'center', gap: 12, paddingVertical: 32, paddingHorizontal: 8 },
+  starters: { alignSelf: 'stretch', gap: 8, marginTop: 4 },
+  starter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -204,6 +338,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  confidence: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   confidenceDot: { width: 6, height: 6, borderRadius: 3 },
+  hint: { textAlign: 'center', marginTop: 8 },
 });

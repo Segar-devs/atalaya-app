@@ -96,6 +96,7 @@ export const radius = {
 
 export const typography = {
   display: { fontFamily: fonts.serif, fontSize: 36, lineHeight: 44, letterSpacing: -0.6 },
+  displaySmall: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 37, letterSpacing: -0.4 },
   h1: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 36, letterSpacing: -0.3 },
   h2: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 32 },
   title: { fontFamily: fonts.sans, fontSize: 20, lineHeight: 28, fontWeight: '600' as const },

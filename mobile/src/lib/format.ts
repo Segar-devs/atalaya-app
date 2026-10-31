@@ -1,5 +1,3 @@
-import { Linking } from 'react-native';
-
 import type { Language } from './types';
 
 export const MODE_LABELS: Record<Language, Record<string, string>> = {
@@ -37,12 +35,39 @@ const AUDIT_LABELS: Record<Language, Record<string, string>> = {
   },
 };
 
+const CONFIDENCE_SHORT: Record<Language, Record<string, string>> = {
+  es: { alta: 'Alta', media: 'Media', baja: 'Baja' },
+  en: { alta: 'High', media: 'Medium', baja: 'Low' },
+};
+
 export function modeLabel(mode: string, language: Language): string {
   return MODE_LABELS[language][mode] ?? mode;
 }
 
 export function confidenceLabel(confidence: string, language: Language): string {
   return CONFIDENCE_LABELS[language][confidence] ?? confidence;
+}
+
+export function confidenceShort(confidence: string, language: Language): string {
+  return CONFIDENCE_SHORT[language][confidence] ?? confidence;
+}
+
+/** Dinero en un solo formato para toda la app (coma decimal en español). */
+export function formatUsd(value: number, language: Language): string {
+  if (!Number.isFinite(value)) {
+    return '—';
+  }
+  const decimals = value > 0 && value < 0.01 ? 4 : value < 10 ? 3 : 2;
+  try {
+    return new Intl.NumberFormat(language === 'es' ? 'es-ES' : 'en-GB', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: decimals,
+    }).format(value);
+  } catch {
+    return `$${value.toFixed(decimals)}`;
+  }
 }
 
 export function auditLabel(verdict: string, language: Language): string {
@@ -93,10 +118,6 @@ export function cacheAge(seconds: number, language: Language): string {
   }
   const hours = Math.round(seconds / 3600);
   return language === 'es' ? `hace ${hours} h` : `${hours} h ago`;
-}
-
-export function openExternal(url: string): void {
-  Linking.openURL(url).catch(() => undefined);
 }
 
 export function isProbablyPdf(url: string): boolean {

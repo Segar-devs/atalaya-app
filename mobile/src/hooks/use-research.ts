@@ -50,6 +50,9 @@ const initialState: ResearchState = {
   savedId: null,
 };
 
+/** Cada cuánto se vuelca el texto recibido a la pantalla. */
+const FLUSH_MS = 90;
+
 interface Params {
   settings: AppSettings;
   question: string;
@@ -100,14 +103,68 @@ export function useResearchStream({
   const handleRef = useRef<StreamHandle | null>(null);
   const mountedRef = useRef(true);
 
+  /**
+   * El motor emite un delta por token. Volcar cada uno a estado re-parsea el
+   * Markdown completo decenas de veces por segundo y el coste crece con el
+   * texto: se acumula aquí y se pinta como mucho cada FLUSH_MS.
+   */
+  const pendingTextRef = useRef('');
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushText = useCallback(() => {
+    if (flushTimerRef.current !== null) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    const chunk = pendingTextRef.current;
+    if (!chunk) {
+      return;
+    }
+    pendingTextRef.current = '';
+    setState((current) => ({ ...current, text: current.text + chunk }));
+  }, []);
+
+  const scheduleFlush = useCallback(() => {
+    if (flushTimerRef.current !== null) {
+      return;
+    }
+    flushTimerRef.current = setTimeout(() => {
+      flushTimerRef.current = null;
+      const chunk = pendingTextRef.current;
+      if (!chunk) {
+        return;
+      }
+      pendingTextRef.current = '';
+      setState((current) => ({ ...current, text: current.text + chunk }));
+    }, FLUSH_MS);
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (flushTimerRef.current !== null) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
     };
   }, []);
   const applyEvent = useCallback(
     (event: SseEvent) => {
+      if (event.type !== 'delta') {
+        flushText();
+      }
+      if (event.type === 'delta') {
+        const chunk = String(event.text ?? '');
+        if (chunk) {
+          pendingTextRef.current += chunk;
+          scheduleFlush();
+        }
+        return;
+      }
+      if (event.type === 'reset') {
+        pendingTextRef.current = '';
+      }
       setState((current) => {
         switch (event.type) {
           case 'stage':
@@ -137,11 +194,6 @@ export function useResearchStream({
             return {
               ...current,
               sources: (event.sources as ApiSource[]) ?? current.sources,
-            };
-          case 'delta':
-            return {
-              ...current,
-              text: current.text + String(event.text ?? ''),
             };
           case 'thinking':
             return { ...current, thinkingChars: Number(event.chars ?? 0) };
@@ -188,7 +240,7 @@ export function useResearchStream({
         }
       });
     },
-    [language],
+    [language, flushText, scheduleFlush],
   );
 
   useEffect(() => {
@@ -310,6 +362,11 @@ export function useResearchStream({
   ]);
 
   const retry = useCallback(() => {
+    pendingTextRef.current = '';
+    if (flushTimerRef.current !== null) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
     setState(initialState);
     setRunId((value) => value + 1);
   }, []);

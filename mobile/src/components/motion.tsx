@@ -1,4 +1,11 @@
 import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type PropsWithChildren,
+  type ReactNode,
+} from 'react';
+import {
   AccessibilityInfo,
   Animated,
   Easing,
@@ -8,28 +15,47 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import {
-  useEffect,
-  useState,
-  type PropsWithChildren,
-  type ReactNode,
-} from 'react';
+/**
+ * Un único suscriptor de «reducir movimiento» para toda la app.
+ * Antes cada FadeIn registraba el suyo: con 8 fuentes y 5 bloques eran
+ * decenas de listeners y otros tantos re-renders.
+ */
+const listeners = new Set<() => void>();
+let reducedMotion = false;
+let subscribed = false;
+
+function emit(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (!subscribed) {
+    subscribed = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        reducedMotion = value;
+        emit();
+      })
+      .catch(() => undefined);
+    AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      reducedMotion = value;
+      emit();
+    });
+  }
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function snapshot(): boolean {
+  return reducedMotion;
+}
 
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduced)
-      .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener(
-      'reduceMotionChanged',
-      setReduced,
-    );
-    return () => subscription.remove();
-  }, []);
-
-  return reduced;
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
 interface FadeInProps extends PropsWithChildren {
@@ -43,8 +69,8 @@ interface FadeInProps extends PropsWithChildren {
 export function FadeIn({
   children,
   delay = 0,
-  duration = 320,
-  distance = 10,
+  duration = 220,
+  distance = 8,
   style,
 }: FadeInProps) {
   const reduced = useReducedMotion();

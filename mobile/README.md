@@ -24,7 +24,7 @@ verificar → abstenerse si no hay evidencia.
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
-  "builds\atalaya-0.4.0-arm64.apk"
+  "builds\atalaya-0.5.0-arm64.apk"
 ```
 
 Abre Atalaya → **Ajustes → Motor de investigación → Directo**, pega la clave,
@@ -40,6 +40,17 @@ npx eslint src
 npx expo export --platform android
 ```
 
+## Pruebas
+
+```powershell
+npm run test:local      # gratis: parser, PDF, .docx, formato y políticas
+npm run eval:engine     # preguntas reales (~$0.03); informe en evals/
+```
+
+`test:local` no necesita red ni clave: genera `evals/muestra.docx` y
+`evals/muestra.html` para revisarlos a mano. `eval:engine` acepta `--limit`,
+`--mode` y `--only` para controlar el gasto.
+
 ## Pruebas del motor (consumen saldo real)
 
 ```powershell
@@ -51,17 +62,20 @@ npx tsx scripts/test-docx.ts       # genera y valida un .docx local
 
 ## Qué incluye
 
-- **Inicio**: buscador, modos, sugerencias, recientes y estado del motor.
-- **Investigación**: streaming SSE directo de DeepSeek, etapas, consultas,
-  fuentes, citas pulsables, verificación, limitaciones y seguimiento.
+- **Inicio**: buscador, selector de modo en hoja inferior, sugerencias, recientes
+  y estado real del motor (clave, token o conexión).
+- **Investigación**: streaming SSE directo de DeepSeek por lotes (no token a
+  token), etapas, consultas, fuentes, citas pulsables, verificación,
+  limitaciones, seguimiento, exportar/compartir al pie y errores que llevan a
+  Ajustes cuando reintentar no sirve.
 - **Fuente**: lector del texto extraído (24 h) y descarga del PDF original.
-- **Biblioteca**: historial local, búsqueda y borrado.
+- **Biblioteca**: historial local, búsqueda, filtros por confianza y borrado.
 - **Exportar**: PDF con `expo-print`, Word generado en el teléfono (OOXML) y
   compartir como texto.
 - **Ajustes**: modo directo/PC, clave, límite diario, idioma, modo por defecto,
   saldo, gasto local e historial.
-- **Interfaz**: entradas escalonadas, feedback táctil, pulso de etapa, transición
-  entre pestañas y barra de navegación oculta (se revela deslizando desde abajo).
+- **Interfaz**: entradas escalonadas, feedback táctil, pulso de etapa y barra de
+  navegación oculta (se revela deslizando desde abajo).
 
 ## APK
 
@@ -76,6 +90,11 @@ las rutas a 260 caracteres y falla al compilar el codegen nativo.
 
 ## Pendiente
 
-- Evals con 15 preguntas y métricas de fidelidad.
+- Ampliar la evaluación a 15 preguntas y medir fidelidad con más detalle.
 - Tema claro (tokens listos, app fijada en oscuro).
 - Sincronización opcional entre dispositivos.
+
+## Pruebas
+
+Ver [`docs/pruebas.md`](../docs/pruebas.md): tres capas (local, motor y
+teléfono), criterios de aceptación y hallazgos abiertos.

@@ -17,6 +17,12 @@ node_modules/
 .expo/
 dist/
 
+# Pruebas y compilación
+evals/
+*.log
+test.docx
+mobile/*.png
+
 # Sistema
 .DS_Store
 Thumbs.db

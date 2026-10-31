@@ -27,6 +27,10 @@ npx eslint src
 npx expo start
 .\scripts\build_apk.ps1        # genera builds/atalaya-<version>-<abi>.apk
 
+# Pruebas de la app
+npm run test:local             # parser, exportación y .docx: sin red y sin saldo
+npm run eval:engine            # 3 preguntas reales en DeepSeek (gasta ~$0.03)
+
 # Motor directo (consume saldo real)
 npx tsx scripts/test-deepseek.ts
 npx tsx scripts/test-engine.ts
@@ -51,6 +55,23 @@ uv run ruff check .
 5. El motor directo debe conservar los invariantes: sin evidencia no hay respuesta,
    las citas siempre resuelven, y las abstenciones no se cachean.
 6. Modo simulado del backend (`MOCK_MODE=1`) para probar la UI sin gastar saldo.
+
+## Pruebas
+
+Tres capas, de gratis a caro. Se ejecutan en este orden:
+
+1. **`npm run test:local`** — sin red y sin saldo. Parser de Markdown, división
+   del streaming, HTML del PDF, `.docx` (ZIP OOXML válido), formato y políticas
+   del motor. **Debe pasar antes de cualquier entrega.** Deja `evals/muestra.docx`
+   y `evals/muestra.html` para abrirlos a mano.
+2. **`npm run eval:engine`** — preguntas reales contra DeepSeek (~$0.01 por
+   pregunta en profundo). Mide citas sin resolver (debe ser 0), abstención en
+   preguntas sin evidencia, latencia p50 y coste. Informe en `evals/`.
+   `--limit`, `--mode` y `--only` controlan el gasto.
+3. **En el teléfono** — instalar el APK, investigar y exportar. Pegar la clave y
+   pulsar los botones de exportar no se puede automatizar por USB (HyperOS
+   bloquea la inyección de eventos): lo hace el usuario y los archivos se
+   validan con `adb pull`.
 
 ## Diseño (obligatorio al tocar UI)
 

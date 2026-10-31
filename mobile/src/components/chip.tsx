@@ -19,16 +19,15 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       disabled={disabled}
+      hitSlop={{ top: 2, bottom: 2 }}
       onPress={onPress}
       style={[
         styles.chip,
         {
           backgroundColor: selected
-            ? theme.colors.secondaryContainer
+            ? theme.colors.primaryContainer
             : theme.colors.surfaceContainer,
-          borderColor: selected
-            ? theme.colors.secondaryContainer
-            : theme.colors.outlineVariant,
+          borderColor: selected ? theme.colors.primary : theme.colors.outlineVariant,
         },
       ]}
     >
@@ -36,7 +35,7 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
         variant="label"
         style={{
           color: selected
-            ? theme.colors.onSecondaryContainer
+            ? theme.colors.onPrimaryContainer
             : theme.colors.onSurfaceVariant,
         }}
       >
@@ -48,8 +47,8 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 36,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',

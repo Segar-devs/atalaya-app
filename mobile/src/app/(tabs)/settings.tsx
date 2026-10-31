@@ -19,7 +19,9 @@ import { Screen } from '@/components/screen';
 import { ApiError, getHealth, getStats } from '@/lib/api';
 import { clearResearches, countResearches, getLocalStats } from '@/lib/db';
 import { DeepSeekClient } from '@/lib/engine';
-import { openExternal } from '@/lib/format';
+import { LOCAL_CONFIG } from '@/lib/engine/config';
+import { formatUsd } from '@/lib/format';
+import { openExternal } from '@/lib/linking';
 import {
   defaultSettings,
   useSettings,
@@ -52,6 +54,7 @@ export default function SettingsScreen() {
   const [probe, setProbe] = useState<{ ok: boolean; text: string } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [historyCount, setHistoryCount] = useState(0);
+  const [balance, setBalance] = useState<{ currency: string; total: string } | null>(null);
 
   const budgetNumber = Math.max(0, Number(dailyBudget.replace(',', '.')) || 0);
 
@@ -75,13 +78,19 @@ export default function SettingsScreen() {
       if (provider === 'direct') {
         const client = new DeepSeekClient(deepseekKey);
         await client.checkKey();
-        const balance = await client.balance();
+        const nextBalance = await client.balance();
+        setBalance(nextBalance);
         setStats(await getLocalStats(budgetNumber));
         setProbe({
           ok: true,
-          text: balance
-            ? `Conectado a DeepSeek · saldo ${balance.total} ${balance.currency}`
-            : 'Conectado a DeepSeek.',
+          text: nextBalance
+            ? `${language === 'es' ? 'Saldo' : 'Balance'} ${formatUsd(
+                Number(nextBalance.total),
+                language,
+              )}`
+            : language === 'es'
+              ? 'Clave válida.'
+              : 'Key is valid.',
         });
       } else {
         const probeSettings = {
@@ -163,6 +172,7 @@ export default function SettingsScreen() {
     setDefaultMode(defaultSettings.defaultMode);
     setProbe(null);
     setStats(null);
+    setBalance(null);
     setSavedMessage('');
   };
 
@@ -383,23 +393,33 @@ export default function SettingsScreen() {
           {stats ? (
             <View style={styles.statsGrid}>
               <Stat
-                label="Gasto hoy"
-                value={`$${stats.spend.spent_today_usd.toFixed(3)}`}
+                label={language === 'es' ? 'Gasto hoy' : 'Spent today'}
+                value={formatUsd(stats.spend.spent_today_usd, language)}
               />
               <Stat
-                label="Límite diario"
+                label={language === 'es' ? 'Límite diario' : 'Daily limit'}
                 value={
                   stats.spend.budget_enabled
-                    ? `$${stats.spend.daily_limit_usd.toFixed(2)}`
-                    : 'sin límite'
+                    ? formatUsd(stats.spend.daily_limit_usd, language)
+                    : language === 'es'
+                      ? 'sin límite'
+                      : 'none'
                 }
               />
+              {balance ? (
+                <Stat
+                  label={language === 'es' ? 'Saldo' : 'Balance'}
+                  value={formatUsd(Number(balance.total), language)}
+                />
+              ) : null}
               <Stat label="Feedback" value={`${stats.feedback.total}`} />
-              <Stat label="Hilos" value={`${stats.threads}`} />
+              <Stat label={language === 'es' ? 'Hilos' : 'Threads'} value={`${stats.threads}`} />
             </View>
           ) : (
             <AppText variant="caption" muted>
-              Pulsa «Probar conexión» para ver el gasto del día y el uso.
+              {language === 'es'
+                ? 'Pulsa «Probar conexión» para ver el saldo, el gasto del día y el uso.'
+                : 'Tap “Test connection” to see balance, today’s spend and usage.'}
             </AppText>
           )}
         </Section>
@@ -437,7 +457,7 @@ export default function SettingsScreen() {
 
         <View style={styles.footer}>
           <AppText variant="caption" muted center>
-            Atalaya · DeepSeek · uso personal
+            Atalaya v{LOCAL_CONFIG.version} · DeepSeek · uso personal
           </AppText>
           <Pressable onPress={() => router.push('/')} hitSlop={8}>
             <AppText variant="caption" color="primary" center>

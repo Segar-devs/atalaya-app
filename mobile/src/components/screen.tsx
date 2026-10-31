@@ -19,8 +19,8 @@ export function Screen({ children, padded = true, edges = ['top', 'left', 'right
       style={[styles.safe, { backgroundColor: theme.colors.background }]}
     >
       <FadeIn
-        duration={280}
-        distance={8}
+        duration={220}
+        distance={6}
         style={[
           styles.content,
           padded && { paddingHorizontal: theme.layout.screenPadding },

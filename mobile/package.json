@@ -1,6 +1,6 @@
 {
   "name": "atalaya",
-  "version": "0.4.0",
+  "version": "0.5.1",
   "main": "expo-router/entry",
   "private": true,
   "scripts": {
@@ -10,7 +10,12 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "build:apk": "npx eas-cli@latest build -p android --profile preview",
-    "android:release": "expo run:android --variant release"
+    "android:release": "expo run:android --variant release",
+    "test:local": "tsx scripts/test-local.ts",
+    "test:deepseek": "tsx scripts/test-deepseek.ts",
+    "test:engine": "tsx scripts/test-engine.ts",
+    "test:docx": "tsx scripts/test-docx.ts",
+    "eval:engine": "tsx scripts/eval-engine.ts"
   },
   "dependencies": {
     "@expo/ui": "~58.0.25",

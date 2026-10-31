@@ -16,7 +16,8 @@ import { Markdown } from '@/components/markdown';
 import { Screen } from '@/components/screen';
 import { getSource } from '@/lib/api';
 import { getSourceContent } from '@/lib/db';
-import { isProbablyPdf, openExternal } from '@/lib/format';
+import { isProbablyPdf } from '@/lib/format';
+import { openExternal } from '@/lib/linking';
 import { useSettings } from '@/lib/settings';
 import { useTheme } from '@/theme';
 

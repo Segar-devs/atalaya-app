@@ -84,7 +84,7 @@ android\app\build\outputs\apk\release\app-release.apk
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
-  "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile\builds\atalaya-0.4.0-arm64.apk"
+  "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile\builds\atalaya-0.5.0-arm64.apk"
 ```
 
 Actualizar sin perder datos: mismo comando con `-r`.

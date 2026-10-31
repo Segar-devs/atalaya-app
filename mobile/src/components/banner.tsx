@@ -59,7 +59,13 @@ export function Banner({ tone = 'info', title, message, actionLabel, onAction }:
         ) : null}
       </View>
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} hitSlop={8}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          onPress={onAction}
+          hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+          style={styles.action}
+        >
           <AppText variant="label" style={{ color: palette.icon }}>
             {actionLabel}
           </AppText>
@@ -79,4 +85,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   body: { flex: 1, gap: 2 },
+  action: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'center',
+    paddingHorizontal: 6,
+  },
 });
