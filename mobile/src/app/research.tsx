@@ -15,6 +15,7 @@ import { AppText } from '@/components/app-text';
 import { Banner } from '@/components/banner';
 import { Button } from '@/components/button';
 import { ExportSheet } from '@/components/export-sheet';
+import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { SourceCard } from '@/components/source-card';
 import { StageTimeline } from '@/components/stage-timeline';
@@ -162,14 +163,18 @@ export default function ResearchScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <AppText variant="h2">{question}</AppText>
+        <FadeIn>
+          <AppText variant="h2">{question}</AppText>
+        </FadeIn>
 
-        <StageTimeline
-          stage={stream.stage}
-          mode={mode}
-          done={stream.status === 'done'}
-          cached={stream.cachedAge !== null}
-        />
+        <FadeIn delay={60}>
+          <StageTimeline
+            stage={stream.stage}
+            mode={mode}
+            done={stream.status === 'done'}
+            cached={stream.cachedAge !== null}
+          />
+        </FadeIn>
 
         {stream.plan && stream.plan.caveats.length > 0 ? (
           <AppText variant="caption" muted>
@@ -214,48 +219,49 @@ export default function ResearchScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 10, paddingRight: 4 }}
             >
-              {stream.sources.map((source) => (
-                <SourceCard
-                  key={source.id || source.url}
-                  source={source}
-                  onPress={openSource}
-                  compact
-                />
+              {stream.sources.map((source, index) => (
+                <FadeIn key={source.id || source.url} delay={index * 50}>
+                  <SourceCard source={source} onPress={openSource} compact />
+                </FadeIn>
               ))}
             </ScrollView>
           </View>
         ) : null}
 
         {!stream.text && stream.status === 'streaming' ? (
-          <View style={styles.thinking}>
-            <ActivityIndicator color={theme.colors.primary} />
-            <AppText variant="bodySmall" muted>
-              {stream.stage === 'reading'
-                ? language === 'es'
-                  ? 'Leyendo las fuentes…'
-                  : 'Reading the sources…'
-                : stream.stage === 'searching'
+          <FadeIn>
+            <View style={styles.thinking}>
+              <ActivityIndicator color={theme.colors.primary} />
+              <AppText variant="bodySmall" muted>
+                {stream.stage === 'reading'
                   ? language === 'es'
-                    ? 'Buscando en la web…'
-                    : 'Searching the web…'
-                  : language === 'es'
-                    ? 'Analizando la pregunta…'
-                    : 'Analysing the question…'}
-              {stream.thinkingChars > 0 ? ` · ${stream.thinkingChars}` : ''}
-            </AppText>
-          </View>
+                    ? 'Leyendo las fuentes…'
+                    : 'Reading the sources…'
+                  : stream.stage === 'searching'
+                    ? language === 'es'
+                      ? 'Buscando en la web…'
+                      : 'Searching the web…'
+                    : language === 'es'
+                      ? 'Analizando la pregunta…'
+                      : 'Analysing the question…'}
+                {stream.thinkingChars > 0 ? ` · ${stream.thinkingChars}` : ''}
+              </AppText>
+            </View>
+          </FadeIn>
         ) : null}
 
         {showVerifying ? (
-          <Banner
-            tone="info"
-            title={language === 'es' ? 'Verificando fuentes…' : 'Verifying sources…'}
-            message={
-              language === 'es'
-                ? 'El texto es un borrador hasta que termine la comprobación.'
-                : 'The text is a draft until verification finishes.'
-            }
-          />
+          <FadeIn>
+            <Banner
+              tone="info"
+              title={language === 'es' ? 'Verificando fuentes…' : 'Verifying sources…'}
+              message={
+                language === 'es'
+                  ? 'El texto es un borrador hasta que termine la comprobación.'
+                  : 'The text is a draft until verification finishes.'
+              }
+            />
+          </FadeIn>
         ) : null}
 
         {stream.status === 'error' && stream.error ? (
@@ -303,23 +309,25 @@ export default function ResearchScreen() {
         ) : null}
 
         {stream.text || stream.status === 'done' ? (
-          <AnswerView
-            markdown={stream.text}
-            sources={stream.sources}
-            language={language}
-            mode={mode}
-            confidence={stream.result?.answer.confidence ?? null}
-            limitations={stream.result?.answer.limitations}
-            followups={stream.result?.answer.followups}
-            audit={stream.audit}
-            cachedAge={stream.cachedAge}
-            hideSources
-            onCitation={openCitation}
-            onSourcePress={openSource}
-            onFollowup={followup}
-            onFeedback={stream.status === 'done' ? rate : undefined}
-            feedbackSent={feedbackSent}
-          />
+          <FadeIn delay={40}>
+            <AnswerView
+              markdown={stream.text}
+              sources={stream.sources}
+              language={language}
+              mode={mode}
+              confidence={stream.result?.answer.confidence ?? null}
+              limitations={stream.result?.answer.limitations}
+              followups={stream.result?.answer.followups}
+              audit={stream.audit}
+              cachedAge={stream.cachedAge}
+              hideSources
+              onCitation={openCitation}
+              onSourcePress={openSource}
+              onFollowup={followup}
+              onFeedback={stream.status === 'done' ? rate : undefined}
+              feedbackSent={feedbackSent}
+            />
+          </FadeIn>
         ) : null}
       </ScrollView>
 

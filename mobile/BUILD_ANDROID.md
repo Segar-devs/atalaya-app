@@ -1,15 +1,15 @@
-# Compilar el APK de Android
+﻿# Compilar el APK de Android
 
 Windows tiene un límite de 260 caracteres por ruta. El proyecto original vive en una
-ruta larga (`C:\Users\Direccion Ejecutiva\dev\atalaya\...`) y CMake/Ninja fallan al
-compilar el codegen de `react-native-gesture-handler` y `react-native-worklets`.
+ruta larga y CMake/Ninja fallan al compilar el codegen de `react-native-gesture-handler`
+y `react-native-worklets`.
 
 La receta que funciona:
 
 1. Compilar en una ruta corta (`C:\atalaya\mobile`).
 2. Usar **Ninja 1.12+** (el 1.10.2 del SDK no soporta rutas largas).
 3. Compilar solo `arm64-v8a`.
-4. Limitar la memoria de Gradle (el equipo tiene ~8 GB).
+4. Ajustar memoria: 2,3 GB de heap y 1 GB de Metaspace.
 
 ## Requisitos
 
@@ -30,7 +30,7 @@ cd "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile"
 ```
 
 El script copia el código a `C:\atalaya\mobile`, instala dependencias, regenera
-`android/`, ajusta Gradle y compila. Tarda 15–25 minutos la primera vez.
+`android/`, ajusta Gradle y compila. Tarda 6–15 minutos con las cachés calientes.
 
 ## Pasos manuales
 
@@ -84,7 +84,7 @@ android\app\build\outputs\apk\release\app-release.apk
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
-  "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile\builds\atalaya-0.3.0-arm64.apk"
+  "C:\Users\Direccion Ejecutiva\dev\atalaya\mobile\builds\atalaya-0.4.0-arm64.apk"
 ```
 
 Actualizar sin perder datos: mismo comando con `-r`.
@@ -96,10 +96,10 @@ Cambiar de firma: desinstalar antes (`adb uninstall com.atalaya.research`).
   uso personal; para Play Store haría falta un keystore propio o EAS.
 - **Solo arm64:** si `adb install` dice `INSTALL_FAILED_NO_MATCHING_ABIS`, recompilar
   con `-PreactNativeArchitectures=armeabi-v7a`.
-- **URL del backend:** el APK lleva horneada `EXPO_PUBLIC_API_URL` del archivo
-  `.env`. Si cambia la IP del PC, se corrige en **Ajustes** dentro de la app.
-- **HTTP local:** `usesCleartextTraffic` está activo en el APK. Para usar la app fuera
-  de casa, la vía correcta es Tailscale o un túnel HTTPS.
+- **URL del backend:** el modo directo no la usa. Si cambias al modo PC, la URL se
+  configura en Ajustes.
+- **HTTP local:** `usesCleartextTraffic` está activo para el modo PC. El modo directo
+  usa HTTPS con DeepSeek.
 - **Copia de compilación:** `C:\atalaya\mobile` es un espacio de build. El código
   fuente canónico sigue en `C:\Users\Direccion Ejecutiva\dev\atalaya\mobile`; el
   script lo sincroniza antes de compilar.

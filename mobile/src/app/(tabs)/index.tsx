@@ -13,6 +13,7 @@ import {
 import { AppText } from '@/components/app-text';
 import { Banner } from '@/components/banner';
 import { Chip } from '@/components/chip';
+import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { listResearches } from '@/lib/db';
@@ -89,40 +90,47 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topBar}>
-          <AppText variant="kicker" muted>
-            ATALAYA
+        <FadeIn>
+          <View style={styles.topBar}>
+            <AppText variant="kicker" muted>
+              ATALAYA
+            </AppText>
+            <Pressable
+              accessibilityLabel="Ajustes"
+              onPress={() => router.push('/settings')}
+              style={styles.iconButton}
+            >
+              <Ionicons name="options-outline" size={20} color={theme.colors.onSurfaceVariant} />
+            </Pressable>
+          </View>
+        </FadeIn>
+
+        <FadeIn delay={50}>
+          <AppText variant="display" style={styles.headline}>
+            {settings.language === 'es'
+              ? '¿Qué quieres\ninvestigar?'
+              : 'What do you want\nto research?'}
           </AppText>
-          <Pressable
-            accessibilityLabel="Ajustes"
-            onPress={() => router.push('/settings')}
-            style={styles.iconButton}
+        </FadeIn>
+
+        <FadeIn delay={90}>
+          <AppText variant="body" muted style={styles.subhead}>
+            {settings.language === 'es'
+              ? 'Busca, lee y verifica fuentes. Cada afirmación con su cita.'
+              : 'Search, read and verify sources. Every claim with its citation.'}
+          </AppText>
+        </FadeIn>
+
+        <FadeIn delay={130}>
+          <View
+            style={[
+              styles.searchCard,
+              {
+                backgroundColor: theme.colors.surfaceContainer,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
           >
-            <Ionicons name="options-outline" size={20} color={theme.colors.onSurfaceVariant} />
-          </Pressable>
-        </View>
-
-        <AppText variant="display" style={styles.headline}>
-          {settings.language === 'es'
-            ? '¿Qué quieres\ninvestigar?'
-            : 'What do you want\nto research?'}
-        </AppText>
-
-        <AppText variant="body" muted style={styles.subhead}>
-          {settings.language === 'es'
-            ? 'Busca, lee y verifica fuentes. Cada afirmación con su cita.'
-            : 'Search, read and verify sources. Every claim with its citation.'}
-        </AppText>
-
-        <View
-          style={[
-            styles.searchCard,
-            {
-              backgroundColor: theme.colors.surfaceContainer,
-              borderColor: theme.colors.outlineVariant,
-            },
-          ]}
-        >
           <TextInput
             value={question}
             onChangeText={setQuestion}
@@ -166,7 +174,9 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
+        </FadeIn>
 
+        <FadeIn delay={170}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -181,41 +191,50 @@ export default function HomeScreen() {
             />
           ))}
         </ScrollView>
+        </FadeIn>
 
         {config ? (
-          <AppText variant="caption" muted style={styles.modeHint}>
-            {config.modes.find((item) => item.id === mode)?.summary ?? ''}
-          </AppText>
+          <FadeIn delay={190}>
+            <AppText variant="caption" muted style={styles.modeHint}>
+              {config.modes.find((item) => item.id === mode)?.summary ?? ''}
+            </AppText>
+          </FadeIn>
         ) : null}
 
         {settings.provider === 'direct' && !settings.deepseekKey.trim() ? (
-          <Banner
-            tone="error"
-            title="Falta tu clave de DeepSeek"
-            message="La app investiga directamente con DeepSeek. Pega tu clave en Ajustes; se guarda cifrada en el teléfono."
-            actionLabel="Ajustes"
-            onAction={() => router.push('/settings')}
-          />
+          <FadeIn delay={220}>
+            <Banner
+              tone="error"
+              title="Falta tu clave de DeepSeek"
+              message="La app investiga directamente con DeepSeek. Pega tu clave en Ajustes; se guarda cifrada en el teléfono."
+              actionLabel="Ajustes"
+              onAction={() => router.push('/settings')}
+            />
+          </FadeIn>
         ) : null}
 
         {settings.provider === 'backend' && !settings.token ? (
-          <Banner
-            tone="error"
-            title="Falta el token de acceso"
-            message="El backend exige la cabecera X-Atalaya-Token. Está en backend/.env."
-            actionLabel="Ajustes"
-            onAction={() => router.push('/settings')}
-          />
+          <FadeIn delay={220}>
+            <Banner
+              tone="error"
+              title="Falta el token de acceso"
+              message="El backend exige la cabecera X-Atalaya-Token. Está en backend/.env."
+              actionLabel="Ajustes"
+              onAction={() => router.push('/settings')}
+            />
+          </FadeIn>
         ) : null}
 
         {error ? (
-          <Banner
-            tone="error"
-            title="No se pudo conectar con el backend"
-            message={trimText(error, 160)}
-            actionLabel={loading ? 'Probando…' : 'Reintentar'}
-            onAction={reload}
-          />
+          <FadeIn delay={240}>
+            <Banner
+              tone="error"
+              title="No se pudo conectar con el backend"
+              message={trimText(error, 160)}
+              actionLabel={loading ? 'Probando…' : 'Reintentar'}
+              onAction={reload}
+            />
+          </FadeIn>
         ) : null}
 
         {recent.length > 0 && !question ? (

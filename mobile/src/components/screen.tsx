@@ -1,8 +1,9 @@
 import type { PropsWithChildren } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
+import { FadeIn } from './motion';
 
 interface ScreenProps extends PropsWithChildren {
   padded?: boolean;
@@ -17,9 +18,16 @@ export function Screen({ children, padded = true, edges = ['top', 'left', 'right
       edges={edges}
       style={[styles.safe, { backgroundColor: theme.colors.background }]}
     >
-      <View style={[styles.content, padded && { paddingHorizontal: theme.layout.screenPadding }]}>
+      <FadeIn
+        duration={280}
+        distance={8}
+        style={[
+          styles.content,
+          padded && { paddingHorizontal: theme.layout.screenPadding },
+        ]}
+      >
         {children}
-      </View>
+      </FadeIn>
     </SafeAreaView>
   );
 }

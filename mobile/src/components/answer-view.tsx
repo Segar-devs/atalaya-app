@@ -15,6 +15,7 @@ import type {
 } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { AppText } from './app-text';
+import { FadeIn } from './motion';
 import { Markdown } from './markdown';
 import { SourceCard } from './source-card';
 
@@ -161,8 +162,10 @@ export function AnswerView({
           <AppText variant="label" muted>
             {language === 'es' ? 'FUENTES' : 'SOURCES'} · {sources.length}
           </AppText>
-          {sources.map((source) => (
-            <SourceCard key={source.id || source.url} source={source} onPress={onSourcePress} />
+          {sources.map((source, index) => (
+            <FadeIn key={source.id || source.url} delay={Math.min(index, 8) * 40}>
+              <SourceCard source={source} onPress={onSourcePress} />
+            </FadeIn>
           ))}
         </View>
       ) : null}

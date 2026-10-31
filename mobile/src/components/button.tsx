@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 import { AppText } from './app-text';
+import { PressableScale } from './motion';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -43,18 +44,17 @@ export function Button({
   }[variant];
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         compact && styles.compact,
         {
           backgroundColor: palette.background,
           borderColor: palette.border,
-          opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
         },
       ]}
     >
@@ -68,7 +68,7 @@ export function Button({
           </AppText>
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

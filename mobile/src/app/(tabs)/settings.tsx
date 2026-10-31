@@ -14,6 +14,7 @@ import { AppText } from '@/components/app-text';
 import { Banner } from '@/components/banner';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { ApiError, getHealth, getStats } from '@/lib/api';
 import { clearResearches, countResearches, getLocalStats } from '@/lib/db';
@@ -452,22 +453,24 @@ export default function SettingsScreen() {
 function Section({ title, children }: PropsWithChildren<{ title: string }>) {
   const theme = useTheme();
   return (
-    <View style={styles.section}>
-      <AppText variant="label" muted>
-        {title.toUpperCase()}
-      </AppText>
-      <View
-        style={[
-          styles.sectionBody,
-          {
-            backgroundColor: theme.colors.surfaceLow,
-            borderColor: theme.colors.outlineVariant,
-          },
-        ]}
-      >
-        {children}
+    <FadeIn duration={280} distance={6}>
+      <View style={styles.section}>
+        <AppText variant="label" muted>
+          {title.toUpperCase()}
+        </AppText>
+        <View
+          style={[
+            styles.sectionBody,
+            {
+              backgroundColor: theme.colors.surfaceLow,
+              borderColor: theme.colors.outlineVariant,
+            },
+          ]}
+        >
+          {children}
+        </View>
       </View>
-    </View>
+    </FadeIn>
   );
 }
 

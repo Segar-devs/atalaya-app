@@ -25,6 +25,7 @@ export default function TabsLayout() {
           fontSize: 11,
           fontWeight: '600',
         },
+        animation: 'fade',
         sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >

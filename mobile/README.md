@@ -1,4 +1,4 @@
-# Atalaya · app Android
+﻿# Atalaya · app Android
 
 App de investigación **autónoma**: el teléfono habla directamente con DeepSeek.
 No necesita PC salvo que quieras usar el modo backend.
@@ -24,7 +24,7 @@ verificar → abstenerse si no hay evidencia.
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r `
-  "builds\atalaya-0.3.0-arm64.apk"
+  "builds\atalaya-0.4.0-arm64.apk"
 ```
 
 Abre Atalaya → **Ajustes → Motor de investigación → Directo**, pega la clave,
@@ -60,6 +60,8 @@ npx tsx scripts/test-docx.ts       # genera y valida un .docx local
   compartir como texto.
 - **Ajustes**: modo directo/PC, clave, límite diario, idioma, modo por defecto,
   saldo, gasto local e historial.
+- **Interfaz**: entradas escalonadas, feedback táctil, pulso de etapa, transición
+  entre pestañas y barra de navegación oculta (se revela deslizando desde abajo).
 
 ## APK
 

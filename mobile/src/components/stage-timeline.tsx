@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Mode, Stage } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { AppText } from './app-text';
+import { Pulse } from './motion';
 
 const STEPS = [
   { id: 'planning', label: 'Planificar' },
@@ -64,7 +65,7 @@ export function StageTimeline({ stage, mode, done, cached }: StageTimelineProps)
                 ]}
               />
               {isActive ? (
-                <ActivityIndicator size={12} color={theme.colors.primary} />
+                <Pulse color={theme.colors.primary} size={12} />
               ) : (
                 <View
                   style={[

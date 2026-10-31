@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { ApiSource } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { AppText } from './app-text';
+import { PressableScale } from './motion';
 
 interface SourceCardProps {
   source: ApiSource;
@@ -15,17 +16,16 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
   const theme = useTheme();
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`Fuente ${source.n}: ${source.title}`}
       onPress={() => onPress(source)}
-      style={({ pressed }) => [
+      style={[
         styles.card,
         compact ? styles.compact : styles.full,
         {
           backgroundColor: theme.colors.surfaceLow,
           borderColor: theme.colors.outlineVariant,
-          opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
@@ -73,7 +73,7 @@ export function SourceCard({ source, onPress, compact }: SourceCardProps) {
       <AppText variant="caption" muted numberOfLines={1}>
         {source.domain}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

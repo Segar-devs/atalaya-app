@@ -12,6 +12,7 @@ import {
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { deleteResearch, listResearches } from '@/lib/db';
 import { formatDate, modeLabel } from '@/lib/format';
@@ -102,70 +103,73 @@ export default function LibraryScreen() {
         </View>
 
         {items.length === 0 ? (
-          <View style={styles.empty}>
-            <Ionicons name="library-outline" size={40} color={theme.colors.outline} />
-            <AppText variant="subtitle">
-              {query ? 'Sin resultados' : 'Todavía no hay investigaciones'}
-            </AppText>
-            <AppText variant="bodySmall" muted center>
-              {query
-                ? 'Prueba con otra palabra.'
-                : 'Cuando termines una investigación se guardará aquí automáticamente.'}
-            </AppText>
-            {!query ? (
-              <Button
-                label="Investigar ahora"
-                onPress={() => router.push('/')}
-                variant="secondary"
-              />
-            ) : null}
-          </View>
+          <FadeIn>
+            <View style={styles.empty}>
+              <Ionicons name="library-outline" size={40} color={theme.colors.outline} />
+              <AppText variant="subtitle">
+                {query ? 'Sin resultados' : 'Todavía no hay investigaciones'}
+              </AppText>
+              <AppText variant="bodySmall" muted center>
+                {query
+                  ? 'Prueba con otra palabra.'
+                  : 'Cuando termines una investigación se guardará aquí automáticamente.'}
+              </AppText>
+              {!query ? (
+                <Button
+                  label="Investigar ahora"
+                  onPress={() => router.push('/')}
+                  variant="secondary"
+                />
+              ) : null}
+            </View>
+          </FadeIn>
         ) : (
           <View style={{ gap: 8 }}>
-            {items.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() =>
-                  router.push({ pathname: '/saved/[id]', params: { id: item.id } })
-                }
-                onLongPress={() => confirmDelete(item)}
-                delayLongPress={400}
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    backgroundColor: pressed
-                      ? theme.colors.surfaceContainer
-                      : theme.colors.surfaceLow,
-                    borderColor: theme.colors.outlineVariant,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1, gap: 6 }}>
-                  <AppText variant="bodySmall" numberOfLines={2}>
-                    {item.question}
-                  </AppText>
-                  <View style={styles.metaRow}>
-                    <AppText variant="caption" muted>
-                      {modeLabel(item.mode, item.language)} ·{' '}
-                      {formatDate(item.createdAt, item.language)}
+            {items.map((item, index) => (
+              <FadeIn key={item.id} delay={Math.min(index, 8) * 40}>
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/saved/[id]', params: { id: item.id } })
+                  }
+                  onLongPress={() => confirmDelete(item)}
+                  delayLongPress={400}
+                  style={({ pressed }) => [
+                    styles.row,
+                    {
+                      backgroundColor: pressed
+                        ? theme.colors.surfaceContainer
+                        : theme.colors.surfaceLow,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <AppText variant="bodySmall" numberOfLines={2}>
+                      {item.question}
                     </AppText>
-                    <View
-                      style={[
-                        styles.confidenceDot,
-                        {
-                          backgroundColor:
-                            item.confidence === 'alta'
-                              ? theme.colors.secondary
-                              : item.confidence === 'baja'
-                                ? theme.colors.error
-                                : theme.colors.primary,
-                        },
-                      ]}
-                    />
+                    <View style={styles.metaRow}>
+                      <AppText variant="caption" muted>
+                        {modeLabel(item.mode, item.language)} ·{' '}
+                        {formatDate(item.createdAt, item.language)}
+                      </AppText>
+                      <View
+                        style={[
+                          styles.confidenceDot,
+                          {
+                            backgroundColor:
+                              item.confidence === 'alta'
+                                ? theme.colors.secondary
+                                : item.confidence === 'baja'
+                                  ? theme.colors.error
+                                  : theme.colors.primary,
+                          },
+                        ]}
+                      />
+                    </View>
                   </View>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={theme.colors.outline} />
-              </Pressable>
+                  <Ionicons name="chevron-forward" size={16} color={theme.colors.outline} />
+                </Pressable>
+              </FadeIn>
             ))}
           </View>
         )}

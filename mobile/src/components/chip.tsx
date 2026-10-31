@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { useTheme } from '@/theme';
 import { AppText } from './app-text';
+import { PressableScale } from './motion';
 
 interface ChipProps {
   label: string;
@@ -14,13 +15,12 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
   const theme = useTheme();
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => [
+      style={[
         styles.chip,
         {
           backgroundColor: selected
@@ -29,7 +29,6 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
           borderColor: selected
             ? theme.colors.secondaryContainer
             : theme.colors.outlineVariant,
-          opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
         },
       ]}
     >
@@ -43,7 +42,7 @@ export function Chip({ label, selected, onPress, disabled }: ChipProps) {
       >
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

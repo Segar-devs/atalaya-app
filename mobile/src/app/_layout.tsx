@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import { NavigationBar } from 'expo-navigation-bar';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -26,6 +28,7 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style="light" />
+      {Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}
       <Stack
         screenOptions={{
           headerShown: false,
