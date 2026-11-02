@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.8.1 · 2 de noviembre de 2026
+
+Corrección de extensión de los informes largos.
+
+- El informe de 10 páginas salía con 6: el motor pedía ~4.500 palabras y el
+  visor del teléfono llena ~1.000 palabras por página. Ahora el objetivo es
+  **~7.000 palabras** para 10 páginas, con 6 secciones (antes 4).
+- 30 páginas: 12 secciones y ~21.000 palabras. 60 páginas: 24 secciones y
+  ~42.000 palabras.
+- Si una sección se queda por debajo del 90 % de su objetivo, el motor le pide
+  ampliarla con las mismas fuentes antes de verificarla.
+- El formato del PDF vuelve al tamaño denso probado (10,5 pt); el cambio a
+  11 pt disparaba el informe a 13–16 páginas.
+- `eval:report` del 2/11/2026: 6 secciones, 7.616 palabras, 40 fuentes, 209
+  citas, 0 inválidas, $0,035, 251 s.
+
 ## 0.8.0 · 31 de octubre de 2026
 
 Informes largos y cierre de los pendientes.

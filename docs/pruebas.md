@@ -102,8 +102,9 @@ Genera el informe completo contra DeepSeek: índice, búsqueda de fuentes,
 redacción y auditoría por sección, ensamblado y HTML con portada e índice.
 Comprueba 10 condiciones y escribe `evals/report-<fecha>.md` y `.html`.
 
-Resultado del 31/10/2026: **10/10**, 4 secciones, 4.160 palabras, 40 fuentes,
-142 citas, 0 inválidas, $0,022, 150 s.
+Resultado del 2/11/2026: **10/10**, 6 secciones, 7.616 palabras, 40 fuentes,
+209 citas, 0 inválidas, $0,035, 251 s. La extensión se calibró con el dato del
+teléfono: 4.160 palabras daban 6 páginas; ahora el objetivo es ~7.000 para 10.
 
 ## Capa 3 · teléfono
 
@@ -159,6 +160,9 @@ la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
   el selector; HyperOS bloquea la inyección de eventos por USB).
 - [ ] En el teléfono: generar un informe de 10 páginas y exportarlo (requiere
   escribir y pulsar; HyperOS bloquea la inyección de eventos por USB).
+- [ ] En 0.8.1: medir palabras y páginas reales del informe de 10 páginas para
+  fijar el objetivo exacto (el eval genera 7.616 palabras; el visor del teléfono
+  llena ~1.000 por página y antes daba 6 páginas con 4.160).
 - [ ] En el teléfono: streaming fluido, citas correctas y exportación que abre.
   Bloqueado hasta que haya clave de DeepSeek guardada en el dispositivo.
 

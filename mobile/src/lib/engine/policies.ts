@@ -133,7 +133,7 @@ export const POLICIES: Record<Mode, Policy> = {
   report: {
     // Informe largo: muchas consultas y fuentes, escritura por secciones y
     // auditoría por bloque. El presupuesto de palabras se calcula por sección.
-    maxQueries: 24,
+    maxQueries: 28,
     resultsPerQuery: 10,
     sourceBudget: 40,
     minSources: 2,

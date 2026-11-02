@@ -107,7 +107,7 @@ async function main(): Promise<void> {
     },
     {
       name: 'extensión razonable para 10 páginas',
-      ok: words >= 2500,
+      ok: words >= 6000,
       detail: `${words} palabras`,
     },
     {

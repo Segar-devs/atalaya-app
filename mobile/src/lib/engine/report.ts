@@ -74,14 +74,14 @@ function newThreadId(): string {
   return `report-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
 }
 
-/** Cuántas secciones necesita cada tamaño, a ~450 palabras por página. */
+/** Cuántas secciones necesita cada tamaño, a ~600 palabras por página. */
 export function sectionCount(pages: ReportPages): number {
-  return pages <= 10 ? 4 : pages <= 30 ? 10 : 20;
+  return pages <= 10 ? 6 : pages <= 30 ? 12 : 24;
 }
 
 export function wordsPerSection(pages: ReportPages, sections: number): number {
-  const total = pages * 450;
-  return Math.min(1600, Math.max(900, Math.round(total / Math.max(1, sections))));
+  const total = pages * 700;
+  return Math.min(1800, Math.max(1100, Math.round(total / Math.max(1, sections))));
 }
 
 export function countWords(text: string): number {
@@ -366,6 +366,22 @@ ${claims}
 Reescribe SOLO esta sección corrigiendo esos puntos: elimina lo que no puedas respaldar, matiza lo que sea parcial y conserva las citas válidas. No añadas información nueva.`,
     },
   ];
+}
+
+function expandSectionUser(
+  section: ReportSection,
+  currentWords: number,
+  minimumWords: number,
+  language: Language,
+): string {
+  if (language === 'es') {
+    return `La sección "${section.title}" tiene ${currentWords} palabras y el informe necesita al menos ${minimumWords} en este apartado.
+
+Amplíala con más detalle de las MISMAS fuentes: mecanismos, cifras, fechas, matices y ejemplos que ya aparezcan en los fragmentos. No repitas frases, no introduzcas hechos nuevos y conserva las citas [n] donde correspondan. Devuelve la sección completa, sin el título y sin "##".`;
+  }
+  return `The section "${section.title}" has ${currentWords} words and this part of the report needs at least ${minimumWords}.
+
+Expand it with more detail from the SAME sources: mechanisms, figures, dates, nuances and examples already present in the fragments. Do not repeat sentences, do not introduce new facts and keep the [n] citations. Return the complete section, without the title and without "##".`;
 }
 
 function stripLeadingHeading(text: string): string {
@@ -703,6 +719,52 @@ export async function runLongReport(
       publicList,
     );
     let text = sanitized.markdown;
+
+    // Si el modelo se queda corto, se le pide ampliar antes de verificar. Sin
+    // esto, un informe de 10 páginas podía salir con 6: el prompt pedía 1.100
+    // palabras y el modelo entregaba 700.
+    const minimumWords = Math.round(words * 0.9);
+    if (text.trim() && countWords(text) < minimumWords) {
+      stage(
+        'writing',
+        `sección ${sectionNumber} de ${sections.length}: ampliando (${countWords(
+          text,
+        )}/${minimumWords} palabras)`,
+      );
+      const expandMessages: ChatMessage[] = [
+        ...messages,
+        { role: 'assistant', content: text },
+        {
+          role: 'user',
+          content: expandSectionUser(
+            section,
+            countWords(text),
+            minimumWords,
+            language,
+          ),
+        },
+      ];
+      const expanded = await streamDraft(
+        client,
+        expandMessages,
+        sectionPolicy,
+        signal,
+        () => undefined,
+        (chars) => emit({ type: 'thinking', chars }),
+      );
+      if (signal.aborted) {
+        return;
+      }
+      usage.llm_calls += 1;
+      outputChars += expanded.text.length;
+      if (expanded.text.trim()) {
+        sanitized = sanitizeCitations(
+          stripLeadingHeading(expanded.text),
+          publicList,
+        );
+        text = sanitized.markdown;
+      }
+    }
 
     if (policy.audit && text.trim()) {
       stage(

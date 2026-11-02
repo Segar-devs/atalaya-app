@@ -85,8 +85,10 @@ Verificado con `scripts/eval-docs.ts` (9/9, 0 citas inválidas).
 - PDF/Word con portada, índice y bibliografía.
 - Si una sección no tiene evidencia se marca; si la auditoría no confirma su
   núcleo pero tiene citas, se conserva como borrador avisado.
-- Verificado con `scripts/eval-report.ts`: 4 secciones, 4.160 palabras, 40
-  fuentes, 142 citas, 0 inválidas, $0,022, 150 s.
+- Verificado con `scripts/eval-report.ts`: 6 secciones, 7.616 palabras, 40
+  fuentes, 209 citas, 0 inválidas, $0,035, 251 s. El 2/11/2026 se corrigió la
+  extensión: el informe de 10 páginas salía con 6 porque el objetivo era 4.500
+  palabras; ahora es ~7.000 y el motor amplía las secciones cortas.
 
 ### Ajustes retirados en 0.8.0
 
