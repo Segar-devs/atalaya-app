@@ -80,7 +80,7 @@ export function sectionCount(pages: ReportPages): number {
 }
 
 export function wordsPerSection(pages: ReportPages, sections: number): number {
-  const total = pages * 620;
+  const total = pages * 690;
   return Math.min(1800, Math.max(1000, Math.round(total / Math.max(1, sections))));
 }
 
@@ -390,6 +390,53 @@ function stripLeadingHeading(text: string): string {
     lines.shift();
   }
   return lines.join('\n').trim();
+}
+
+/**
+ * Recorta una sección al número de palabras del objetivo sin cortar a mitad de
+ * frase. El modelo se pasa un 10–20 % y ese exceso es lo que hacía que 30
+ * páginas acabaran en 35.
+ */
+function trimToWords(text: string, max: number): string {
+  if (countWords(text) <= max) {
+    return text;
+  }
+  const paragraphs = text.split(/\n{2,}/);
+  const kept: string[] = [];
+  let total = 0;
+
+  for (const paragraph of paragraphs) {
+    const words = countWords(paragraph);
+    if (total + words <= max) {
+      kept.push(paragraph);
+      total += words;
+      continue;
+    }
+    const remaining = max - total;
+    if (remaining > 30) {
+      const sentences = paragraph.split(/(?<=[.!?])\s+/);
+      let part = '';
+      for (const sentence of sentences) {
+        const candidate = part ? `${part} ${sentence}` : sentence;
+        if (countWords(candidate) > remaining) {
+          break;
+        }
+        part = candidate;
+      }
+      if (part) {
+        kept.push(part);
+      }
+    }
+    break;
+  }
+
+  if (kept.length === 0) {
+    // Sin párrafos utilizables (una sola tirada de texto), se corta por
+    // palabras para no dejar la sección por encima del objetivo.
+    return text.split(/\s+/).filter(Boolean).slice(0, max).join(' ');
+  }
+
+  return kept.join('\n\n').trim();
 }
 
 interface CompletedSection {
@@ -802,6 +849,16 @@ export async function runLongReport(
       sectionWarnings.push(
         `«${section.title}» se quedó en ${countWords(text)} palabras de ${minimumWords}.`,
       );
+    }
+
+    // Si el modelo se pasa, se recorta al objetivo en un límite de párrafo o
+    // frase. Así el total de palabras (y las páginas) no se dispara.
+    if (countWords(text) > words) {
+      const trimmed = sanitizeCitations(trimToWords(text, words), publicList);
+      if (trimmed.markdown.trim()) {
+        text = trimmed.markdown;
+        sanitized = trimmed;
+      }
     }
 
     if (policy.audit && text.trim()) {

@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.8.3 · 2 de noviembre de 2026
+
+Conteo de páginas ajustado en los informes largos.
+
+- Objetivo de **690 palabras por página**: 10 → 6.900, 30 → 20.700, 60 → 41.400.
+- Cada sección se recorta al objetivo en un límite de párrafo o frase. El modelo
+  se pasaba un 10–20 % y era lo que convertía 30 páginas en 35 y 60 en 63.
+- Si una sección es un solo bloque de texto, el recorte cae a límite de palabra
+  para no dejarla por encima.
+- El 30 y el 60 anteriores quedaron completos (12 y 24 secciones, 0 vacías,
+  0 citas inválidas); este recorte solo lleva el total al objetivo de páginas.
+- Prueba real de 10 páginas: 6,864 palabras, 6 secciones, 166 citas, 0
+  inválidas, $0,0435 y 5,9 min. Con las 693 palabras/página del teléfono son
+  9,9 páginas.
+- Se añade `docs/auditoria-backend.md` con la revisión del backend opcional.
+
 ## 0.8.2 · 2 de noviembre de 2026
 
 Informes de 30 y 60 páginas verificados completos.

@@ -110,8 +110,13 @@ Informes de 30 y 60 páginas, misma prueba real:
 
 | Informe | Secciones | Palabras | Citas | Inválidas | Coste | Tiempo |
 |---|---|---|---|---|---|---|
+| 10 páginas (0.8.3) | 6 | 6.864 | 166 | 0 | $0,044 | 5,9 min |
 | 30 páginas | 12 | 24.090 | 597 | 0 | $0,125 | 14,4 min |
 | 60 páginas | 24 | 43.701 | 1.084 | 0 | $0,225 | 29,9 min |
+
+Los informes de 30 y 60 se midieron antes del recorte final; con el objetivo de
+690 palabras/página (20.700 y 41.400) el recorte deja el total en ~30 y ~60
+páginas. El 10 se ha vuelto a medir con el recorte: 6.864 palabras.
 
 Ambos sin secciones vacías. El motor usa `deepseek-flash` con razonamiento alto;
 el Académico es el único modo con `deepseek-v4-pro`.

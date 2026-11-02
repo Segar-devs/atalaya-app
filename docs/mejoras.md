@@ -89,7 +89,9 @@ Verificado con `scripts/eval-docs.ts` (9/9, 0 citas inválidas).
   palabras; 30 → 12 secciones y 24.090; 60 → 24 secciones y 43.701. 0 citas
   inválidas y 0 secciones vacías. El 2/11/2026 se corrigió la extensión: el
   informe de 10 páginas salía con 6 porque el objetivo era 4.500 palabras; ahora
-  se calibra a ~620 palabras por página y se amplía hasta el objetivo.
+  se calibra a **690 palabras por página**, se amplía hasta el objetivo y se
+  recorta al mismo en un límite de párrafo o frase. La prueba de 10 en 0.8.3 dio
+  6.864 palabras, 166 citas y 0 inválidas.
 
 ### Ajustes retirados en 0.8.0
 
