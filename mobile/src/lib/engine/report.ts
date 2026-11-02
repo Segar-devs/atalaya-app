@@ -80,8 +80,8 @@ export function sectionCount(pages: ReportPages): number {
 }
 
 export function wordsPerSection(pages: ReportPages, sections: number): number {
-  const total = pages * 700;
-  return Math.min(1800, Math.max(1100, Math.round(total / Math.max(1, sections))));
+  const total = pages * 620;
+  return Math.min(1800, Math.max(1000, Math.round(total / Math.max(1, sections))));
 }
 
 export function countWords(text: string): number {
@@ -658,7 +658,7 @@ export async function runLongReport(
   const citationMap = new Map<number, Citation>();
   const sectionPolicy = {
     ...policy,
-    maxOutputTokens: 6000,
+    maxOutputTokens: 12000,
   };
   let emptySections = 0;
   let unverified = 0;
@@ -711,6 +711,28 @@ export async function runLongReport(
       return;
     }
     usage.llm_calls += 1;
+
+    // El modelo puede gastar todo el presupuesto en razonar y devolver texto
+    // vacío. Se reintenta sin razonamiento antes de dar la sección por perdida.
+    if (!draft.text.trim()) {
+      stage(
+        'writing',
+        `sección ${sectionNumber} de ${sections.length}: respuesta vacía, reintentando`,
+      );
+      draft = await streamDraft(
+        client,
+        messages,
+        { ...sectionPolicy, thinking: false, effort: 'low' },
+        signal,
+        () => undefined,
+        (chars) => emit({ type: 'thinking', chars }),
+      );
+      if (signal.aborted) {
+        return;
+      }
+      usage.llm_calls += 1;
+    }
+
     inputChars += messages.reduce((sum, message) => sum + message.content.length, 0);
     outputChars += draft.text.length;
 
@@ -720,16 +742,20 @@ export async function runLongReport(
     );
     let text = sanitized.markdown;
 
-    // Si el modelo se queda corto, se le pide ampliar antes de verificar. Sin
-    // esto, un informe de 10 páginas podía salir con 6: el prompt pedía 1.100
-    // palabras y el modelo entregaba 700.
-    const minimumWords = Math.round(words * 0.9);
-    if (text.trim() && countWords(text) < minimumWords) {
+    // Si el modelo se queda corto, se le pide ampliar antes de verificar. Se
+    // intenta hasta dos veces: una sola pasada dejaba informes de 30 páginas en
+    // 17.500 palabras cuando el objetivo era 21.000.
+    const minimumWords = words;
+    let expansions = 0;
+    while (
+      text.trim() &&
+      countWords(text) < minimumWords &&
+      expansions < 2
+    ) {
+      const before = countWords(text);
       stage(
         'writing',
-        `sección ${sectionNumber} de ${sections.length}: ampliando (${countWords(
-          text,
-        )}/${minimumWords} palabras)`,
+        `sección ${sectionNumber} de ${sections.length}: ampliando (${before}/${minimumWords} palabras)`,
       );
       const expandMessages: ChatMessage[] = [
         ...messages,
@@ -738,7 +764,7 @@ export async function runLongReport(
           role: 'user',
           content: expandSectionUser(
             section,
-            countWords(text),
+            before,
             minimumWords,
             language,
           ),
@@ -756,14 +782,26 @@ export async function runLongReport(
         return;
       }
       usage.llm_calls += 1;
+      expansions += 1;
       outputChars += expanded.text.length;
-      if (expanded.text.trim()) {
-        sanitized = sanitizeCitations(
-          stripLeadingHeading(expanded.text),
-          publicList,
-        );
-        text = sanitized.markdown;
+      if (!expanded.text.trim()) {
+        break;
       }
+      const candidate = sanitizeCitations(
+        stripLeadingHeading(expanded.text),
+        publicList,
+      );
+      const after = countWords(candidate.markdown);
+      if (after <= before) {
+        break;
+      }
+      sanitized = candidate;
+      text = candidate.markdown;
+    }
+    if (text.trim() && countWords(text) < minimumWords) {
+      sectionWarnings.push(
+        `«${section.title}» se quedó en ${countWords(text)} palabras de ${minimumWords}.`,
+      );
     }
 
     if (policy.audit && text.trim()) {
@@ -814,7 +852,7 @@ export async function runLongReport(
         // Una sección con citas no se borra por un veredicto conservador del
         // auditor: se conserva como borrador avisado. Sin citas, no hay
         // evidencia y se sustituye por la frase de abstención.
-        if (sanitized.citations.length >= 2 && text.trim().length > 300) {
+        if (sanitized.citations.length >= 1 && text.trim().length > 200) {
           unverified += 1;
           sectionWarnings.push(
             `«${section.title}» se conserva como borrador: la verificación no confirmó su núcleo.`,

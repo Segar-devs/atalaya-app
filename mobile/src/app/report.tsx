@@ -29,9 +29,9 @@ import { useTheme } from '@/theme';
 import type { ReportPages } from '@/lib/engine/report';
 
 const PAGE_OPTIONS: { value: ReportPages; meta: string }[] = [
-  { value: 10, meta: '~7.000 palabras · 5–8 min · $0,05' },
-  { value: 30, meta: '~21.000 palabras · 18–25 min · $0,15' },
-  { value: 60, meta: '~42.000 palabras · 35–50 min · $0,30' },
+  { value: 10, meta: '~6.200 palabras · 5–8 min · $0,04' },
+  { value: 30, meta: '~18.600 palabras · 14–20 min · $0,12' },
+  { value: 60, meta: '~37.200 palabras · 28–40 min · $0,25' },
 ];
 
 function first(value: string | string[] | undefined): string {

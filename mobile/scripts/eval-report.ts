@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { DeepSeekClient } from '../src/lib/engine/deepseek';
-import { runLongReport } from '../src/lib/engine/report';
+import { runLongReport, type ReportPages } from '../src/lib/engine/report';
 import type { EngineStorage } from '../src/lib/engine/storage';
 import { documentFromResult, documentHtml } from '../src/lib/export-document';
 import type { ResearchResult } from '../src/lib/types';
@@ -53,13 +53,17 @@ async function main(): Promise<void> {
 
   const question =
     '¿Cómo funciona QUIC y por qué HTTP/3 lo usa en lugar de TCP?';
-  console.log(`\nPregunta: ${question}\n`);
+  const pagesArg = process.argv.find((arg) => arg.startsWith('--pages='));
+  const pagesValue = pagesArg ? Number(pagesArg.split('=')[1]) : 10;
+  const pages: ReportPages =
+    pagesValue === 30 ? 30 : pagesValue === 60 ? 60 : 10;
+  console.log(`\nPregunta: ${question}\nPáginas objetivo: ${pages}\n`);
 
   let result: ResearchResult | null = null;
   const stages: string[] = [];
 
   await runLongReport(
-    { question, language: 'es', pages: 10 },
+    { question, language: 'es', pages },
     {
       client: new DeepSeekClient(key),
       dailyBudgetUsd: 5,
@@ -106,8 +110,8 @@ async function main(): Promise<void> {
       detail: `${headings.length}`,
     },
     {
-      name: 'extensión razonable para 10 páginas',
-      ok: words >= 6000,
+      name: `extensión razonable para ${pages} páginas`,
+      ok: words >= pages * 650,
       detail: `${words} palabras`,
     },
     {
@@ -167,9 +171,9 @@ async function main(): Promise<void> {
 
   mkdirSync('../evals', { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  writeFileSync(`../evals/report-${stamp}.md`, markdown, 'utf8');
-  writeFileSync(`../evals/report-${stamp}.html`, html, 'utf8');
-  console.log(`\nInforme: evals/report-${stamp}.md · ${stamp}.html`);
+  writeFileSync(`../evals/report-${pages}p-${stamp}.md`, markdown, 'utf8');
+  writeFileSync(`../evals/report-${pages}p-${stamp}.html`, html, 'utf8');
+  console.log(`\nInforme: evals/report-${pages}p-${stamp}.md · ${stamp}.html`);
 
   if (failed > 0) {
     process.exitCode = 1;

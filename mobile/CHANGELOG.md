@@ -1,5 +1,25 @@
 # Cambios
 
+## 0.8.2 · 2 de noviembre de 2026
+
+Informes de 30 y 60 páginas verificados completos.
+
+- **30 páginas:** 12 secciones, 24.090 palabras, 597 citas, 0 inválidas,
+  $0,125 y 14,4 min. Sin secciones vacías.
+- **60 páginas:** 24 secciones, 43.701 palabras, 1.084 citas, 0 inválidas,
+  $0,225 y 29,9 min. Sin secciones vacías.
+- Se corrigieron las secciones que volvían vacías: el razonamiento consumía los
+  6.000 tokens de salida. Ahora el límite es 12.000 y, si el texto sigue vacío,
+  se reintenta sin razonamiento.
+- La ampliación de secciones cortas se repite hasta dos veces y apunta al
+  objetivo completo, no al 90 %. Una sección con al menos una cita se conserva
+  como borrador avisado en vez de sustituirse por una frase.
+- Objetivo calibrado a ~620 palabras por página: 6.200 / 18.600 / 37.200. El
+  modelo suele quedarse un 15–17 % por encima, así que 10 → 10–11 páginas,
+  30 → 30–32 y 60 → 60–63 en el visor del teléfono.
+- Los informes largos siguen usando `deepseek-flash` con razonamiento alto; solo
+  el modo Académico usa `deepseek-v4-pro`.
+
 ## 0.8.1 · 2 de noviembre de 2026
 
 Corrección de extensión de los informes largos.

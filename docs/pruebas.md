@@ -104,7 +104,17 @@ Comprueba 10 condiciones y escribe `evals/report-<fecha>.md` y `.html`.
 
 Resultado del 2/11/2026: **10/10**, 6 secciones, 7.616 palabras, 40 fuentes,
 209 citas, 0 inválidas, $0,035, 251 s. La extensión se calibró con el dato del
-teléfono: 4.160 palabras daban 6 páginas; ahora el objetivo es ~7.000 para 10.
+teléfono: 4.160 palabras daban 6 páginas; ahora el objetivo es ~6.200 para 10.
+
+Informes de 30 y 60 páginas, misma prueba real:
+
+| Informe | Secciones | Palabras | Citas | Inválidas | Coste | Tiempo |
+|---|---|---|---|---|---|---|
+| 30 páginas | 12 | 24.090 | 597 | 0 | $0,125 | 14,4 min |
+| 60 páginas | 24 | 43.701 | 1.084 | 0 | $0,225 | 29,9 min |
+
+Ambos sin secciones vacías. El motor usa `deepseek-flash` con razonamiento alto;
+el Académico es el único modo con `deepseek-v4-pro`.
 
 ## Capa 3 · teléfono
 
@@ -149,7 +159,8 @@ la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
 - [x] `test:local` en verde (48/48).
 - [x] `eval:engine`: 0 citas sin resolver y todas las expectativas cumplidas.
 - [x] `eval:docs`: 9/9, 0 citas de documento sin resolver.
-- [x] `eval:report`: 10/10, informe de 10 páginas con 0 citas inválidas.
+- [x] `eval:report`: 10/10 en 10 páginas; 30 y 60 verificados completos
+  (24.090 y 43.701 palabras, 0 secciones vacías, 0 citas inválidas).
 - [x] Abstención real en preguntas sin evidencia, sin inventar fuentes.
 - [x] Instalado y verificado en el teléfono: Inicio, Biblioteca y Ajustes en 0.5.1.
 - [x] En 0.7.0: pestaña Documentos con las cuatro pestañas, estado vacío, sin
