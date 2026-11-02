@@ -44,6 +44,44 @@ export interface ReportOptions {
   client: DeepSeekClient;
   dailyBudgetUsd: number;
   storage: EngineStorage;
+  /** Estado guardado de una ejecución anterior, para continuar sin rehacer. */
+  resume?: ReportResume;
+  /** Se llama cuando el índice y las fuentes ya están listos (para checkpoint). */
+  onStarted?: (state: {
+    threadId: string;
+    outline: ReportOutline;
+    sources: EngineSource[];
+  }) => void;
+  /** Se llama tras cerrar cada sección (para checkpoint). */
+  onSection?: (
+    section: CompletedSection,
+    index: number,
+    snapshot: SectionSnapshot,
+  ) => void;
+}
+
+/** Estado acumulado en el momento de cerrar una sección. */
+export interface SectionSnapshot {
+  usage: Usage;
+  inputChars: number;
+  outputChars: number;
+  emptySections: number;
+  unverified: number;
+  repaired: number;
+}
+
+/** Estado persistible para reanudar un informe a mitad de camino. */
+export interface ReportResume {
+  threadId: string;
+  outline: ReportOutline;
+  sources: EngineSource[];
+  completed: CompletedSection[];
+  usage: Usage;
+  inputChars: number;
+  outputChars: number;
+  emptySections: number;
+  unverified: number;
+  repaired: number;
 }
 
 export interface ReportSection {
@@ -439,7 +477,7 @@ function trimToWords(text: string, max: number): string {
   return kept.join('\n\n').trim();
 }
 
-interface CompletedSection {
+export interface CompletedSection {
   title: string;
   text: string;
   words: number;
@@ -537,10 +575,11 @@ export async function runLongReport(
   const { client, storage } = options;
   const { question, language, pages } = request;
   const policy = POLICIES.report;
-  const usage = emptyUsage();
-  const threadId = newThreadId();
-  let inputChars = 0;
-  let outputChars = 0;
+  const resume = options.resume ?? null;
+  const threadId = resume?.threadId ?? newThreadId();
+  const usage: Usage = resume ? { ...resume.usage } : emptyUsage();
+  let inputChars = resume?.inputChars ?? 0;
+  let outputChars = resume?.outputChars ?? 0;
 
   const stage = (name: string, detail = '') =>
     emit({ type: 'stage', stage: name, detail });
@@ -562,35 +601,39 @@ export async function runLongReport(
 
   const targetSections = sectionCount(pages);
 
-  stage('planning', `diseñando un índice de ${targetSections} secciones`);
   let outline: ReportOutline;
-  try {
-    const raw = await client.complete(
-      [
-        { role: 'system', content: OUTLINE_SYSTEM },
+  if (resume) {
+    outline = resume.outline;
+  } else {
+    stage('planning', `diseñando un índice de ${targetSections} secciones`);
+    try {
+      const raw = await client.complete(
+        [
+          { role: 'system', content: OUTLINE_SYSTEM },
+          {
+            role: 'user',
+            content: outlineUser(question, language, pages, targetSections),
+          },
+        ],
         {
-          role: 'user',
-          content: outlineUser(question, language, pages, targetSections),
+          model: 'deepseek-flash',
+          thinking: false,
+          json: true,
+          maxTokens: 2200,
+          temperature: 0.2,
         },
-      ],
-      {
-        model: 'deepseek-flash',
-        thinking: false,
-        json: true,
-        maxTokens: 2200,
-        temperature: 0.2,
-      },
-    );
-    usage.llm_calls += 1;
-    inputChars += question.length + 900;
-    outputChars += 900;
-    outline = parseOutline(raw, question, pages, language);
-  } catch {
-    outline = fallbackOutline(question, pages, language);
-  }
+      );
+      usage.llm_calls += 1;
+      inputChars += question.length + 900;
+      outputChars += 900;
+      outline = parseOutline(raw, question, pages, language);
+    } catch {
+      outline = fallbackOutline(question, pages, language);
+    }
 
-  if (signal.aborted) {
-    return;
+    if (signal.aborted) {
+      return;
+    }
   }
 
   const sections = outline.sections;
@@ -620,101 +663,122 @@ export async function runLongReport(
     outline,
   });
 
-  const allQueries: string[] = [];
-  const seenQueries = new Set<string>();
-  const addQuery = (query: string) => {
-    const key = normalize(query);
-    if (seenQueries.has(key) || allQueries.length >= policy.maxQueries) {
+  let sources: EngineSource[] = [];
+  if (!resume) {
+    const allQueries: string[] = [];
+    const seenQueries = new Set<string>();
+    const addQuery = (query: string) => {
+      const key = normalize(query);
+      if (seenQueries.has(key) || allQueries.length >= policy.maxQueries) {
+        return;
+      }
+      seenQueries.add(key);
+      allQueries.push(query);
+    };
+    // Primero una consulta por sección: así ninguna se queda sin búsqueda propia
+    // aunque el índice tenga más secciones que el tope de consultas.
+    for (const section of sections) {
+      addQuery(section.queries[0] ?? section.title);
+    }
+    for (const section of sections) {
+      if (section.queries[1]) {
+        addQuery(section.queries[1]);
+      }
+    }
+    if (allQueries.length === 0) {
+      allQueries.push(question);
+    }
+
+    const searchPlan: Plan = {
+      intent: outline.title,
+      language,
+      queries: allQueries.map((query) => ({
+        q: query,
+        kind: 'primary' as const,
+        rationale: '',
+      })),
+      caveats: [],
+      simplified: false,
+    };
+
+    stage('searching', `${searchPlan.queries.length} consultas para todo el informe`);
+    const bundle = await searchAll(client, searchPlan, policy, question);
+    usage.searches += bundle.searches;
+    if (signal.aborted) {
       return;
     }
-    seenQueries.add(key);
-    allQueries.push(query);
-  };
-  // Primero una consulta por sección: así ninguna se queda sin búsqueda propia
-  // aunque el índice tenga más secciones que el tope de consultas.
-  for (const section of sections) {
-    addQuery(section.queries[0] ?? section.title);
-  }
-  for (const section of sections) {
-    if (section.queries[1]) {
-      addQuery(section.queries[1]);
+
+    sources = selectSources(bundle.results, policy);
+    if (sources.length > 0) {
+      stage('reading', `leyendo ${Math.min(sources.length, policy.fetchTop)} fuentes`);
+      const read = await readMissing(client, sources, policy);
+      sources = read.sources;
+      usage.fetches += read.fetches;
     }
-  }
-  if (allQueries.length === 0) {
-    allQueries.push(question);
-  }
+    if (signal.aborted) {
+      return;
+    }
 
-  const searchPlan: Plan = {
-    intent: outline.title,
-    language,
-    queries: allQueries.map((query) => ({
-      q: query,
-      kind: 'primary' as const,
-      rationale: '',
-    })),
-    caveats: [],
-    simplified: false,
-  };
-
-  stage('searching', `${searchPlan.queries.length} consultas para todo el informe`);
-  const bundle = await searchAll(client, searchPlan, policy, question);
-  usage.searches += bundle.searches;
-  if (signal.aborted) {
-    return;
-  }
-
-  let sources = selectSources(bundle.results, policy);
-  if (sources.length > 0) {
-    stage('reading', `leyendo ${Math.min(sources.length, policy.fetchTop)} fuentes`);
-    const read = await readMissing(client, sources, policy);
-    sources = read.sources;
-    usage.fetches += read.fetches;
-  }
-  if (signal.aborted) {
-    return;
-  }
-
-  if (sources.length < policy.minSources) {
-    await finishAbstention({
-      question,
-      language,
-      plan,
-      sources,
-      reason:
-        sources.length === 0
-          ? 'no encontré fuentes utilizables para el informe'
-          : `solo encontré ${sources.length} fuente(s) y un informe necesita al menos ${policy.minSources}`,
-      threadId,
-      usage,
-      inputChars,
-      outputChars,
-      started,
-      emit,
-      stage,
-      storage,
-    });
-    return;
+    if (sources.length < policy.minSources) {
+      await finishAbstention({
+        question,
+        language,
+        plan,
+        sources,
+        reason:
+          sources.length === 0
+            ? 'no encontré fuentes utilizables para el informe'
+            : `solo encontré ${sources.length} fuente(s) y un informe necesita al menos ${policy.minSources}`,
+        threadId,
+        usage,
+        inputChars,
+        outputChars,
+        started,
+        emit,
+        stage,
+        storage,
+      });
+      return;
+    }
+  } else {
+    sources = resume.sources;
   }
 
   const publicList = publicSources(sources);
-  await Promise.all(sources.map((source) => storage.saveContent(source)));
+  if (!resume) {
+    await Promise.all(sources.map((source) => storage.saveContent(source)));
+  }
   plan.caveats.push(`${publicList.length} fuentes`);
   emit({ type: 'sources', sources: publicList });
+  options.onStarted?.({ threadId, outline, sources });
 
-  const completed: CompletedSection[] = [];
+  const completed: CompletedSection[] = resume ? [...resume.completed] : [];
   const citationMap = new Map<number, Citation>();
+  for (const section of completed) {
+    const cleaned = sanitizeCitations(section.text, publicList);
+    for (const citation of cleaned.citations) {
+      citationMap.set(citation.n, citation);
+    }
+    emit({
+      type: 'section',
+      title: section.title,
+      words: section.words,
+      empty: section.empty,
+    });
+  }
+
   const sectionPolicy = {
     ...policy,
     maxOutputTokens: 12000,
   };
-  let emptySections = 0;
-  let unverified = 0;
-  let repaired = 0;
+  let emptySections = resume?.emptySections ?? 0;
+  let unverified = resume?.unverified ?? 0;
+  let repaired = resume?.repaired ?? 0;
   let stoppedByBudget = false;
   const sectionWarnings: string[] = [];
   const spentAtStart = await storage.getSpentToday();
 
-  for (let index = 0; index < sections.length; index += 1) {
+  for (let index = completed.length; index < sections.length; index += 1) {
     if (signal.aborted) {
       return;
     }
@@ -944,6 +1008,14 @@ export async function runLongReport(
       title: section.title,
       words: wordsWritten,
       empty: text.startsWith('No hay evidencia suficiente'),
+    });
+    options.onSection?.(completed[completed.length - 1], index, {
+      usage: { ...usage },
+      inputChars,
+      outputChars,
+      emptySections,
+      unverified,
+      repaired,
     });
 
     const runningCost = estimateCost(

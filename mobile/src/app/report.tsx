@@ -48,7 +48,7 @@ export default function ReportScreen() {
   const [pages, setPages] = useState<ReportPages>(10);
   const [exportOpen, setExportOpen] = useState(false);
 
-  const report = useLongReport({ settings, language });
+  const report = useLongReport();
   const streaming = report.status === 'streaming';
   const canStart =
     question.trim().length >= 3 &&
@@ -61,24 +61,25 @@ export default function ReportScreen() {
     }
     Keyboard.dismiss();
     setExportOpen(false);
-    report.start(question, pages);
+    report.start(question, pages, language);
   };
 
   const close = () => {
     if (streaming) {
       Alert.alert(
-        '¿Cancelar el informe?',
-        'Se perderán las secciones ya escritas. El gasto de las llamadas hechas no se recupera.',
+        'Informe en curso',
+        'Puedes seguir usando la app y volver aquí para ver el progreso, o cancelar el informe.',
         [
-          { text: 'Seguir', style: 'cancel' },
           {
-            text: 'Cancelar',
+            text: 'Cancelar informe',
             style: 'destructive',
             onPress: () => {
               report.cancel();
               router.back();
             },
           },
+          { text: 'Seguir en pantalla', style: 'cancel' },
+          { text: 'Dejar en segundo plano', onPress: () => router.back() },
         ],
       );
       return;
@@ -247,6 +248,52 @@ export default function ReportScreen() {
           </AppText>
         </View>
 
+        {report.status === 'idle' && report.unfinished.length > 0 ? (
+          <View style={{ gap: 8 }}>
+            <AppText variant="label" muted>
+              INFORME A MEDIAS
+            </AppText>
+            {report.unfinished.map((item) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.pageRow,
+                  {
+                    backgroundColor: theme.colors.surfaceLow,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="subtitle">{item.pages} páginas</AppText>
+                  <AppText variant="caption" muted numberOfLines={2}>
+                    {item.question}
+                  </AppText>
+                </View>
+                <Button
+                  label="Reanudar"
+                  compact
+                  onPress={() => {
+                    void report.resume(item.id, language);
+                  }}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Descartar informe"
+                  onPress={() => {
+                    void report.discard(item.id);
+                  }}
+                  hitSlop={8}
+                >
+                  <AppText variant="caption" color="primary">
+                    Descartar
+                  </AppText>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {!settings.deepseekKey.trim() ? (
           <Banner
             tone="info"
@@ -362,7 +409,7 @@ export default function ReportScreen() {
               title="El informe falló"
               message={report.error.message}
             />
-            <Button label="Reintentar" onPress={report.retry} />
+            <Button label="Reintentar" onPress={() => report.retry(language)} />
           </View>
         ) : null}
 
@@ -370,10 +417,20 @@ export default function ReportScreen() {
           <View style={{ gap: 10 }}>
             <Banner
               tone="info"
-              title="Informe cancelado"
-              message="No se guardó nada de este intento."
+              title="Informe detenido"
+              message="Lo escrito quedó guardado. Puedes reanudarlo o descartarlo."
             />
-            <Button label="Empezar de nuevo" onPress={report.retry} />
+            <View style={styles.actions}>
+              <Button label="Reanudar" onPress={() => report.retry(language)} />
+              <Button
+                label="Descartar"
+                variant="secondary"
+                onPress={() => {
+                  void report.discard();
+                  setQuestion('');
+                }}
+              />
+            </View>
           </View>
         ) : null}
 

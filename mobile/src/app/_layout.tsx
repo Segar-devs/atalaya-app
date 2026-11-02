@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SettingsProvider, useSettings } from '@/lib/settings';
+import { ReportProvider } from '@/hooks/use-report';
 import { ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -53,7 +54,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <SettingsProvider>
-          <RootNavigator />
+          <ReportProvider>
+            <RootNavigator />
+          </ReportProvider>
         </SettingsProvider>
       </ThemeProvider>
     </SafeAreaProvider>

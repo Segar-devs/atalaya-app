@@ -85,6 +85,35 @@ function database(): Promise<SQLite.SQLiteDatabase> {
           INSERT INTO doc_chunks_fts (doc_chunks_fts, rowid, text)
           VALUES ('delete', old.rowid, old.text);
         END;
+        CREATE TABLE IF NOT EXISTS reports (
+          id TEXT PRIMARY KEY NOT NULL,
+          thread_id TEXT NOT NULL,
+          question TEXT NOT NULL,
+          pages INTEGER NOT NULL,
+          status TEXT NOT NULL,
+          outline TEXT NOT NULL,
+          sources TEXT NOT NULL,
+          usage TEXT NOT NULL,
+          input_chars INTEGER NOT NULL DEFAULT 0,
+          output_chars INTEGER NOT NULL DEFAULT 0,
+          empty_sections INTEGER NOT NULL DEFAULT 0,
+          unverified INTEGER NOT NULL DEFAULT 0,
+          repaired INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS report_sections (
+          id TEXT PRIMARY KEY NOT NULL,
+          report_id TEXT NOT NULL,
+          section_index INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          text TEXT NOT NULL,
+          words INTEGER NOT NULL DEFAULT 0,
+          empty INTEGER NOT NULL DEFAULT 0,
+          done_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_report_sections_report
+          ON report_sections (report_id, section_index);
       `);
       // Bases creadas antes de 0.8.0 no tienen la columna: se añade sin perder
       // el historial. Sirve para no reutilizar nunca una abstención como caché.
@@ -605,4 +634,204 @@ export async function searchChunks(
   } catch {
     return [];
   }
+}
+
+// --- Informes largos: checkpoint y reanudación -----------------------------
+
+export type ReportStatus = 'running' | 'done' | 'failed';
+
+export interface ReportCheckpointRow {
+  id: string;
+  threadId: string;
+  question: string;
+  pages: number;
+  status: ReportStatus;
+  outline: unknown;
+  sources: unknown;
+  usage: unknown;
+  inputChars: number;
+  outputChars: number;
+  emptySections: number;
+  unverified: number;
+  repaired: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReportSectionRow {
+  index: number;
+  title: string;
+  text: string;
+  words: number;
+  empty: boolean;
+}
+
+export async function saveReportCheckpoint(input: {
+  id: string;
+  threadId: string;
+  question: string;
+  pages: number;
+  status: ReportStatus;
+  outline: unknown;
+  sources: unknown;
+  usage: unknown;
+  inputChars: number;
+  outputChars: number;
+  emptySections: number;
+  unverified: number;
+  repaired: number;
+}): Promise<void> {
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO reports
+       (id, thread_id, question, pages, status, outline, sources, usage,
+        input_chars, output_chars, empty_sections, unverified, repaired,
+        created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    input.id,
+    input.threadId,
+    input.question,
+    input.pages,
+    input.status,
+    JSON.stringify(input.outline),
+    JSON.stringify(input.sources),
+    JSON.stringify(input.usage),
+    input.inputChars,
+    input.outputChars,
+    input.emptySections,
+    input.unverified,
+    input.repaired,
+    now,
+    now,
+  );
+}
+
+export async function saveReportSection(
+  reportId: string,
+  index: number,
+  section: { title: string; text: string; words: number; empty: boolean },
+): Promise<void> {
+  const db = await database();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO report_sections
+       (id, report_id, section_index, title, text, words, empty, done_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `${reportId}:${index}`,
+    reportId,
+    index,
+    section.title,
+    section.text,
+    section.words,
+    section.empty ? 1 : 0,
+    new Date().toISOString(),
+  );
+  await db.runAsync(
+    `UPDATE reports SET updated_at = ? WHERE id = ?`,
+    new Date().toISOString(),
+    reportId,
+  );
+}
+
+export async function loadReport(
+  id: string,
+): Promise<{ checkpoint: ReportCheckpointRow; sections: ReportSectionRow[] } | null> {
+  const db = await database();
+  const row = await db.getFirstAsync<{
+    id: string;
+    thread_id: string;
+    question: string;
+    pages: number;
+    status: string;
+    outline: string;
+    sources: string;
+    usage: string;
+    input_chars: number;
+    output_chars: number;
+    empty_sections: number;
+    unverified: number;
+    repaired: number;
+    created_at: string;
+    updated_at: string;
+  }>('SELECT * FROM reports WHERE id = ?', id);
+  if (!row) {
+    return null;
+  }
+  const sections = await db.getAllAsync<{
+    section_index: number;
+    title: string;
+    text: string;
+    words: number;
+    empty: number;
+  }>(
+    `SELECT section_index, title, text, words, empty
+     FROM report_sections WHERE report_id = ? ORDER BY section_index`,
+    id,
+  );
+  return {
+    checkpoint: {
+      id: row.id,
+      threadId: row.thread_id,
+      question: row.question,
+      pages: row.pages,
+      status: row.status as ReportStatus,
+      outline: safeParse(row.outline, null),
+      sources: safeParse(row.sources, []),
+      usage: safeParse(row.usage, {}),
+      inputChars: row.input_chars,
+      outputChars: row.output_chars,
+      emptySections: row.empty_sections,
+      unverified: row.unverified,
+      repaired: row.repaired,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    },
+    sections: sections.map((section) => ({
+      index: section.section_index,
+      title: section.title,
+      text: section.text,
+      words: section.words,
+      empty: section.empty === 1,
+    })),
+  };
+}
+
+export async function listUnfinishedReports(): Promise<
+  { id: string; question: string; pages: number; updatedAt: string }[]
+> {
+  const db = await database();
+  const rows = await db.getAllAsync<{
+    id: string;
+    question: string;
+    pages: number;
+    updated_at: string;
+  }>(
+    `SELECT id, question, pages, updated_at FROM reports
+     WHERE status != 'done'
+     ORDER BY updated_at DESC LIMIT 5`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    question: row.question,
+    pages: row.pages,
+    updatedAt: row.updated_at,
+  }));
+}
+
+export async function markReportStatus(id: string, status: ReportStatus): Promise<void> {
+  const db = await database();
+  await db.runAsync(
+    `UPDATE reports SET status = ?, updated_at = ? WHERE id = ?`,
+    status,
+    new Date().toISOString(),
+    id,
+  );
+}
+
+export async function deleteReport(id: string): Promise<void> {
+  const db = await database();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM report_sections WHERE report_id = ?', id);
+    await db.runAsync('DELETE FROM reports WHERE id = ?', id);
+  });
 }

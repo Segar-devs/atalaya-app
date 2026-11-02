@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.9.0 · 2 de noviembre de 2026
+
+Checkpoint y reanudación de informes largos.
+
+- El motor de informe ahora vive en un **runner global**: si sales de la pantalla
+  (o de la app), el informe sigue mientras el proceso esté vivo.
+- **Checkpoint en SQLite**: cada sección se guarda al cerrarla, junto con el
+  índice, las fuentes y el uso. Si Android mata la app, al volver a Informe
+  largo se ofrece **Reanudar** desde la última sección.
+- La reanudación salta planificar y buscar y conserva las secciones ya escritas:
+  no repite trabajo ni gasta saldo de más.
+- El botón de volver durante un informe permite «Dejar en segundo plano»,
+  «Seguir en pantalla» o «Cancelar».
+- Tablas nuevas `reports` y `report_sections`. `listUnfinishedReports()` para
+  la lista de informes a medias.
+
 ## 0.8.3 · 2 de noviembre de 2026
 
 Conteo de páginas ajustado en los informes largos.

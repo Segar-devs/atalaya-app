@@ -2,14 +2,14 @@
     "expo":  {
                  "name":  "Atalaya",
                  "slug":  "atalaya",
-                 "version":  "0.8.3",
+                 "version":  "0.9.0",
                  "orientation":  "portrait",
                  "icon":  "./assets/images/icon.png",
                  "scheme":  "atalaya",
                  "userInterfaceStyle":  "dark",
                  "android":  {
                                  "package":  "com.atalaya.research",
-                                 "versionCode":  22,
+                                 "versionCode":  23,
                                  "adaptiveIcon":  {
                                                       "backgroundColor":  "#0E1113",
                                                       "foregroundImage":  "./assets/images/adaptive-foreground.png",
