@@ -244,20 +244,7 @@ export async function listResearches(
         `SELECT * FROM researches ORDER BY created_at DESC LIMIT ?`,
         limit,
       );
-  const saved = rows.map(toSaved);
-  // DIAGNÓSTICO TEMPORAL: deja en logcat la última investigación guardada.
-  if (saved[0]) {
-    console.warn(
-      '[diag:last]',
-      JSON.stringify({
-        q: saved[0].question,
-        confidence: saved[0].confidence,
-        limitations: saved[0].limitations,
-        md: saved[0].markdown.slice(0, 700),
-      }),
-    );
-  }
-  return saved;
+  return rows.map(toSaved);
 }
 
 export async function getResearch(id: string): Promise<SavedResearch | null> {
