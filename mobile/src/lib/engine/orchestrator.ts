@@ -373,6 +373,7 @@ export async function runLocalResearch(
   const hasUnsupportedNumbers = verify.unsupported.length > 0;
   let confidence: Confidence = 'media';
   if (hasUnsupportedNumbers) {
+    // Una cifra inventada es grave: baja siempre.
     confidence = 'baja';
   } else if (audit) {
     if (
@@ -381,9 +382,11 @@ export async function runLocalResearch(
       verify.weakCitations.length === 0
     ) {
       confidence = 'alta';
-    } else if (audit.verdict !== 'pass') {
+    } else if (pending.length >= 3) {
+      // Muchas afirmaciones sin respaldo: la respuesta no es fiable.
       confidence = 'baja';
     }
+    // 1–2 detalles menores sin verificar se quedan en «media» y se listan.
   }
 
   const limitations = [...answer.limitations];

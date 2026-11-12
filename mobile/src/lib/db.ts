@@ -14,6 +14,14 @@ import type {
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
+/**
+ * Súbela cuando cambie el comportamiento del motor (verificación, confianza,
+ * etc.). Los resultados guardados con otra versión dejan de reutilizarse como
+ * caché, pero siguen en el historial. Así una mejora no queda tapada por un
+ * resultado viejo durante las 6 h de caché.
+ */
+export const ENGINE_VERSION = 2;
+
 function database(): Promise<SQLite.SQLiteDatabase> {
   if (!databasePromise) {
     databasePromise = SQLite.openDatabaseAsync('atalaya.db').then(async (db) => {
@@ -33,6 +41,7 @@ function database(): Promise<SQLite.SQLiteDatabase> {
           followups TEXT NOT NULL,
           cached INTEGER NOT NULL DEFAULT 0,
           abstained INTEGER NOT NULL DEFAULT 0,
+          engine_version INTEGER NOT NULL DEFAULT 0,
           created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_researches_created
@@ -125,6 +134,13 @@ function database(): Promise<SQLite.SQLiteDatabase> {
           'ALTER TABLE researches ADD COLUMN abstained INTEGER NOT NULL DEFAULT 0',
         );
       }
+      // Versión del motor por fila: permite invalidar la caché sin borrar el
+      // historial cuando cambia el comportamiento del motor.
+      if (!columns.some((column) => column.name === 'engine_version')) {
+        await db.execAsync(
+          'ALTER TABLE researches ADD COLUMN engine_version INTEGER NOT NULL DEFAULT 0',
+        );
+      }
       return db;
     });
   }
@@ -145,6 +161,7 @@ interface Row {
   followups: string;
   cached: number;
   abstained: number;
+  engine_version: number;
   created_at: string;
 }
 
@@ -186,8 +203,9 @@ export async function saveResearch(
   await db.runAsync(
     `INSERT OR REPLACE INTO researches
       (id, thread_id, question, mode, language, markdown, sources, citations,
-       confidence, limitations, followups, cached, abstained, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       confidence, limitations, followups, cached, abstained, engine_version,
+       created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     result.thread_id,
     result.question,
@@ -201,6 +219,7 @@ export async function saveResearch(
     JSON.stringify(result.answer.followups),
     result.cached ? 1 : 0,
     abstained,
+    ENGINE_VERSION,
     created,
   );
   return id;
@@ -225,7 +244,20 @@ export async function listResearches(
         `SELECT * FROM researches ORDER BY created_at DESC LIMIT ?`,
         limit,
       );
-  return rows.map(toSaved);
+  const saved = rows.map(toSaved);
+  // DIAGNÓSTICO TEMPORAL: deja en logcat la última investigación guardada.
+  if (saved[0]) {
+    console.warn(
+      '[diag:last]',
+      JSON.stringify({
+        q: saved[0].question,
+        confidence: saved[0].confidence,
+        limitations: saved[0].limitations,
+        md: saved[0].markdown.slice(0, 700),
+      }),
+    );
+  }
+  return saved;
 }
 
 export async function getResearch(id: string): Promise<SavedResearch | null> {
@@ -269,12 +301,13 @@ export async function findCachedResearch(
   const row = await db.getFirstAsync<Row>(
     `SELECT * FROM researches
      WHERE question = ? AND mode = ? AND language = ? AND created_at >= ?
-       AND abstained = 0
+       AND abstained = 0 AND engine_version = ?
      ORDER BY created_at DESC LIMIT 1`,
     question,
     mode,
     language,
     cutoff,
+    ENGINE_VERSION,
   );
   return row ? toSaved(row) : null;
 }

@@ -43,7 +43,7 @@ export async function auditAnswer(
       role: 'user' as const,
       content: `PREGUNTA DEL USUARIO:\n${question}\n\nBORRADOR A VERIFICAR:\n${markdown}\n\nFUENTES PERMITIDAS (${sources.length}):\n\n${sourcesBlock(
         sources,
-        1800,
+        4200,
       )}\nDevuelve el JSON del veredicto.`,
     },
   ];

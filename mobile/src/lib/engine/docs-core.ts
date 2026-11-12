@@ -968,7 +968,7 @@ export async function runDocsResearchCore(
   } else if (audit) {
     if (audit.verdict === 'pass' && pending.length === 0 && removed === 0) {
       confidence = 'alta';
-    } else if (audit.verdict !== 'pass') {
+    } else if (pending.length >= 3) {
       confidence = 'baja';
     }
   }

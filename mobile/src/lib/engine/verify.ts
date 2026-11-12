@@ -213,14 +213,6 @@ export function numeralLimitations(verify: VerifyReport): string[] {
         .join(', ')}.`,
     );
   }
-  if (verify.singleSource.length > 0) {
-    out.push(
-      `Dato(s) de una sola fuente: ${verify.singleSource
-        .slice(0, 3)
-        .map((numeral) => numeral.raw)
-        .join(', ')}.`,
-    );
-  }
   if (verify.weakCitations.length > 0) {
     out.push(
       `Fuentes con contenido parcial citadas: [${verify.weakCitations.join(', ')}].`,
