@@ -1,7 +1,7 @@
 import type { AppConfig } from '@/lib/types';
 
 export const LOCAL_CONFIG: AppConfig = {
-  version: '0.10.0',
+  version: '0.10.1',
   mode: 'live',
   auth_required: false,
   limits: {

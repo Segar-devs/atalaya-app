@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.10.1 · 11 de noviembre de 2026
+
+Correcciones de la auditoría de frontend.
+
+- `pdf.ts`: si el extractor devuelve `fullText` vacío y el texto por páginas, se
+  reconstruye desde las páginas. Antes un PDF legible podía marcarse como
+  «escaneado» y rechazarse.
+- Informes: al reanudar ya no se duplican las secciones ya guardadas.
+- Biblioteca: el filtro por texto ya no dispara una doble consulta por tecla (se
+  quitó la dependencia de `query` del `useFocusEffect`).
+
 ## 0.10.0 · 11 de noviembre de 2026
 
 Informes en segundo plano.

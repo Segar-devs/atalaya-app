@@ -54,9 +54,11 @@ export async function extractPdf(uri: string): Promise<PdfExtraction> {
     .map((item, index) => ({ page: index + 1, text: textOf(item).trim() }))
     .filter((item) => item.text.length > 0);
 
-  const fullText = String(result.fullText ?? '')
-    .trim()
-    .concat(pages.length ? '' : pages.map((item) => item.text).join('\n\n'));
+  // Algunos extractores devuelven `fullText` vacío y el texto repartido por
+  // páginas: en ese caso se reconstruye desde las páginas para no marcar un PDF
+  // legible como «escaneado».
+  const nativeText = String(result.fullText ?? '').trim();
+  const fullText = (nativeText || pages.map((item) => item.text).join('\n\n')).trim();
 
   const pageCount = pages.length || Number(result.stats?.pageCount ?? 0) || 0;
 

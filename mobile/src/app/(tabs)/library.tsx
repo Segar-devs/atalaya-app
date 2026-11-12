@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -45,10 +45,16 @@ export default function LibraryScreen() {
       .catch(() => undefined);
   }, []);
 
+  // Al volver a la pestaña se recarga una vez con la búsqueda actual, sin
+  // dispararse en cada pulsación (eso lo hace el debounce de abajo).
+  const queryRef = useRef(query);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
   useFocusEffect(
     useCallback(() => {
-      load(query);
-    }, [load, query]),
+      load(queryRef.current);
+    }, [load]),
   );
 
   useEffect(() => {

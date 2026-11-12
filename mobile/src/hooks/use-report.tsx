@@ -431,7 +431,12 @@ function applyEvent(current: ReportState, event: EngineEvent): ReportState {
         words: Number(event.words ?? 0),
         empty: Boolean(event.empty),
       };
-      return { ...current, completed: [...current.completed, next] };
+      // Al reanudar, el motor re-emite las secciones ya guardadas para
+      // reconstruir las citas: se reemplaza en vez de duplicar.
+      const exists = current.completed.some((section) => section.title === next.title);
+      return exists
+        ? current
+        : { ...current, completed: [...current.completed, next] };
     }
     case 'sources':
       return { ...current, sources: (event.sources as ApiSource[]) ?? current.sources };
