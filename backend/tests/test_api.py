@@ -157,6 +157,20 @@ async def test_open_mode_when_no_token_configured() -> None:
         assert response.status_code == 200
 
 
+async def test_live_without_token_is_closed() -> None:
+    settings = Settings(
+        mock_mode=False, threads_file="", deepseek_api_key="sk-fake", api_token=""
+    )
+    app = create_app(settings)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://atalaya.test") as c:
+        response = await c.post(
+            "/api/research/sync", json={"question": "¿Qué es RAG?", "mode": "quick"}
+        )
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "unauthorized"
+
+
 @pytest.mark.parametrize("mode", ["quick", "deep"])
 async def test_modes_end_to_end(client, mode: str) -> None:
     response = await client.post(

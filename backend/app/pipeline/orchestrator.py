@@ -13,6 +13,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
+from datetime import date, timedelta
 
 from ..cache import ResultCache
 from ..config import Settings
@@ -106,6 +107,13 @@ class Orchestrator:
         history = self.threads.context(request.thread_id)
         thread = self.threads.ensure(request.thread_id)
 
+        # Las noticias caducan pronto y su clave debe incluir la ventana real de
+        # recencia (que depende de la fecha), no solo `after` del cliente.
+        cache_ttl = 900 if request.mode == "news" else self.settings.cache_ttl_seconds
+        recency_cutoff = ""
+        if policy.recency_days:
+            recency_cutoff = (date.today() - timedelta(days=policy.recency_days)).isoformat()
+
         cache_key = ResultCache.make_key(
             request.question.lower(),
             request.mode,
@@ -113,6 +121,7 @@ class Orchestrator:
             sorted(request.domains_allow),
             sorted(request.domains_deny),
             request.after,
+            recency_cutoff,
             history,
         )
         hit = self.cache.get(cache_key)
@@ -309,7 +318,7 @@ class Orchestrator:
         snapshot = _result_payload(result)
         snapshot.pop("thread_id", None)
         snapshot.pop("created_at", None)
-        self.cache.set(cache_key, snapshot)
+        self.cache.set(cache_key, snapshot, ttl_seconds=cache_ttl)
         if self.spend:
             self.spend.record(usage.estimated_cost_usd)
         _log_metrics(result, audit, plan, sources, usage, abstained=False)

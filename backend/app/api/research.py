@@ -5,7 +5,7 @@ import contextlib
 import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from .. import __version__
@@ -176,7 +176,9 @@ async def research_sync(payload: ResearchRequest, request: Request) -> dict:
         except Exception as exc:
             raise from_exception(exc) from exc
     if final is None:
-        raise HTTPException(status_code=502, detail="el pipeline no produjo resultado")
+        raise AppError(
+            ErrorCode.PIPELINE_ERROR, "el pipeline no produjo resultado", status=502
+        )
     return final
 
 

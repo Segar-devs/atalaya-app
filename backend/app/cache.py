@@ -26,6 +26,7 @@ from typing import Any
 class _Entry:
     payload: dict[str, Any]
     stored_at: float
+    ttl: float
     hits: int = field(default=0)
 
 
@@ -58,7 +59,7 @@ class ResultCache:
                 self._misses += 1
                 return None
             age = now - entry.stored_at
-            if age > self.ttl_seconds:
+            if age > entry.ttl:
                 self._data.pop(key, None)
                 self._misses += 1
                 return None
@@ -69,12 +70,15 @@ class ResultCache:
             self._data[key] = entry
             return copy.deepcopy(entry.payload), int(age)
 
-    def set(self, key: str, payload: dict[str, Any]) -> None:
+    def set(self, key: str, payload: dict[str, Any], ttl_seconds: float | None = None) -> None:
         if not self.enabled:
             return
+        ttl = max(0, float(ttl_seconds)) if ttl_seconds is not None else self.ttl_seconds
         with self._lock:
             self._data.pop(key, None)
-            self._data[key] = _Entry(payload=copy.deepcopy(payload), stored_at=time.monotonic())
+            self._data[key] = _Entry(
+                payload=copy.deepcopy(payload), stored_at=time.monotonic(), ttl=ttl
+            )
             while len(self._data) > self.max_entries:
                 oldest = next(iter(self._data))
                 self._data.pop(oldest, None)

@@ -4,6 +4,8 @@ import asyncio
 import json
 import logging
 import random
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
@@ -57,6 +59,7 @@ class DeepSeekClient:
     ) -> None:
         self.settings = settings
         self._transport = transport
+        self._client: httpx.AsyncClient | None = None
         self._headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key.strip()}",
             "Content-Type": "application/json",
@@ -68,25 +71,38 @@ class DeepSeekClient:
             alias, alias
         )
 
+    @asynccontextmanager
+    async def _client_ctx(self) -> AsyncIterator[httpx.AsyncClient]:
+        """Cliente reutilizado por proceso (pooling); en tests, uno por llamada."""
+        if self._transport is not None:
+            async with httpx.AsyncClient(
+                timeout=self.settings.request_timeout, transport=self._transport
+            ) as client:
+                yield client
+            return
+        if self._client is None:
+            self._client = httpx.AsyncClient(timeout=self.settings.request_timeout)
+        yield self._client
+
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         url = f"{self.settings.deepseek_base_url.rstrip('/')}{path}"
         delay = self.settings.retry_base_delay
         last_error: Exception | None = None
         for attempt in range(4):
             try:
-                async with httpx.AsyncClient(
-                    timeout=self.settings.request_timeout, transport=self._transport
-                ) as client:
+                async with self._client_ctx() as client:
                     response = await client.post(url, json=payload, headers=self._headers)
                 if response.status_code in {408, 429} or response.status_code >= 500:
+                    log.warning("%s %s: %s", path, response.status_code, response.text[:200])
                     last_error = DeepSeekError(
-                        f"{path} {response.status_code}: {response.text[:200]}",
+                        f"{path} {response.status_code}",
                         status=response.status_code,
                         retryable=True,
                     )
                 elif response.status_code >= 400:
+                    log.warning("%s %s: %s", path, response.status_code, response.text[:300])
                     raise DeepSeekError(
-                        f"{path} {response.status_code}: {response.text[:300]}",
+                        f"{path} {response.status_code}",
                         status=response.status_code,
                     )
                 else:
@@ -219,13 +235,16 @@ class DeepSeekClient:
             emitted = False
             try:
                 async with (
-                    httpx.AsyncClient(timeout=timeout, transport=self._transport) as client,
-                    client.stream("POST", url, json=payload, headers=self._headers) as response,
+                    self._client_ctx() as client,
+                    client.stream(
+                        "POST", url, json=payload, headers=self._headers, timeout=timeout
+                    ) as response,
                 ):
                     if response.status_code >= 400:
                         body = (await response.aread()).decode("utf-8", "ignore")
+                        log.warning("%s %s: %s", url, response.status_code, body[:300])
                         raise DeepSeekError(
-                            f"stream {response.status_code}: {body[:300]}",
+                            f"stream {response.status_code}",
                             status=response.status_code,
                             retryable=(
                                 response.status_code in {408, 429}

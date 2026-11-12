@@ -30,9 +30,19 @@ async def require_token(
     x_atalaya_token: str | None = Header(default=None),
     authorization: str | None = Header(default=None),
 ) -> None:
-    expected = request.app.state.settings.api_token.strip()
+    settings = request.app.state.settings
+    expected = settings.api_token.strip()
     if not expected:
-        return
+        # En modo simulado no hay saldo que proteger; en producción hay que
+        # definir el token (o permitirlo explícitamente para desarrollo).
+        if settings.is_mock or settings.allow_insecure:
+            return
+        raise AppError(
+            ErrorCode.UNAUTHORIZED,
+            "backend abierto: define ATALAYA_TOKEN en backend/.env "
+            "(o ALLOW_INSECURE=1 solo en desarrollo)",
+            status=503,
+        )
     provided = _provided(x_atalaya_token, authorization)
     if not provided or not secrets.compare_digest(provided, expected):
         raise AppError(

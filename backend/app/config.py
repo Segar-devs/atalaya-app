@@ -31,12 +31,17 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("ATALAYA_TOKEN", "API_TOKEN"),
     )
+    # Abrir el backend sin token (solo desarrollo). En producción debe ser False.
+    allow_insecure: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("ALLOW_INSECURE", "ATALAYA_ALLOW_OPEN"),
+    )
 
     # Protección de coste (una investigación = varias llamadas al modelo).
     max_concurrent_research: int = 2
     rate_limit_per_minute: int = 8
 
-    cors_origins: str = "*"
+    cors_origins: str = ""
     threads_file: str = "data/threads.json"
 
     # Caché de investigaciones completas (0 desactiva).
