@@ -81,6 +81,7 @@ ${PLAN_SCHEMA}`,
       thinking: false,
       json: true,
       maxTokens: 700,
+      temperature: 0,
     });
     const data = parseJsonObject(raw);
     const rawQueries = Array.isArray(data.queries) ? data.queries : [];

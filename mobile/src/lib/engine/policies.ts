@@ -20,6 +20,8 @@ export interface Policy {
   recencyDays: number | null;
   maxRepairs: number;
   maxOutputTokens: number;
+  /** Redacción y verificación a temperatura 0: respuestas más literales a las fuentes. */
+  temperature: number;
 }
 
 export const POLICIES: Record<Mode, Policy> = {
@@ -43,6 +45,7 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: null,
     maxRepairs: 0,
     maxOutputTokens: 3500,
+    temperature: 0,
   },
   deep: {
     maxQueries: 5,
@@ -64,6 +67,7 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: null,
     maxRepairs: 1,
     maxOutputTokens: 16000,
+    temperature: 0,
   },
   academic: {
     maxQueries: 7,
@@ -85,6 +89,7 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: null,
     maxRepairs: 1,
     maxOutputTokens: 16000,
+    temperature: 0,
   },
   news: {
     maxQueries: 3,
@@ -106,6 +111,7 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: 7,
     maxRepairs: 1,
     maxOutputTokens: 8000,
+    temperature: 0,
   },
   docs: {
     // No hay búsqueda web: estas cifras solo gobiernan la redacción, la
@@ -129,6 +135,7 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: null,
     maxRepairs: 1,
     maxOutputTokens: 12000,
+    temperature: 0,
   },
   report: {
     // Informe largo: muchas consultas y fuentes, escritura por secciones y
@@ -152,6 +159,7 @@ export const POLICIES: Record<Mode, Policy> = {
     recencyDays: null,
     maxRepairs: 1,
     maxOutputTokens: 6000,
+    temperature: 0,
   },
 };
 

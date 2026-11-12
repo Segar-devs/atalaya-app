@@ -28,6 +28,8 @@ import {
   splitStreamText,
 } from '../src/lib/markdown';
 import { POLICIES } from '../src/lib/engine/policies';
+import { verifyNumerals } from '../src/lib/engine/verify';
+import type { EngineSource } from '../src/lib/engine/types';
 import type { ApiSource, ResearchResult } from '../src/lib/types';
 
 let passed = 0;
@@ -543,6 +545,86 @@ check('la antigüedad de la caché se lee en lenguaje natural', () => {
   ok(cacheAge(30, 'es').includes('segundos'), cacheAge(30, 'es'));
   ok(cacheAge(300, 'es').includes('5 min'), cacheAge(300, 'es'));
   ok(cacheAge(7200, 'es').includes('2 h'), cacheAge(7200, 'es'));
+});
+
+console.log('\nVerificación determinista (antihallucinación)');
+
+function engineSource(n: number, content: string): EngineSource {
+  return {
+    n,
+    id: `s${n}`,
+    url: `https://example.org/${n}`,
+    title: `Fuente ${n}`,
+    domain: 'example.org',
+    published: null,
+    authority: 3,
+    rerank: 2.0,
+    excerpt: content.slice(0, 400),
+    fetched: true,
+    is_pdf: false,
+    content,
+  };
+}
+
+check('una cifra presente en una fuente no se marca sin respaldo', () => {
+  const report = verifyNumerals('Se publicó en 2021 [1].', [
+    engineSource(1, 'La especificación se publicó en 2021.'),
+  ]);
+  eq(report.unsupported, []);
+  eq(report.numerals.map((numeral) => numeral.raw), ['2021']);
+});
+
+check('una cifra ausente en todas las fuentes se marca sin respaldo', () => {
+  const report = verifyNumerals('Se estandarizó en 1995.', [
+    engineSource(1, 'La especificación se publicó en 2021.'),
+  ]);
+  eq(report.unsupported.map((numeral) => numeral.raw), ['1995']);
+  eq(report.unsupported[0].sourceCount, 0);
+});
+
+check('los separadores de miles no confunden (1,234 vs 1.234)', () => {
+  const report = verifyNumerals('El coste fue 1,234 dólares.', [
+    engineSource(1, 'El coste fue 1.234 dólares.'),
+  ]);
+  eq(report.unsupported, []);
+});
+
+check('un porcentaje se verifica aunque la fuente lo escriba con palabra', () => {
+  const report = verifyNumerals('Un 54% de los casos.', [
+    engineSource(1, 'En 54 por ciento de los casos.'),
+  ]);
+  eq(report.unsupported, []);
+});
+
+check('una cifra de una sola fuente se marca como no corroborada', () => {
+  const report = verifyNumerals('Creció un 7% anual [1].', [
+    engineSource(1, 'El valor creció un 7% anual.'),
+    engineSource(2, 'El valor se mantuvo estable durante todo el periodo.'),
+  ]);
+  eq(report.unsupported, []);
+  eq(report.singleSource.map((numeral) => numeral.raw), ['7%']);
+});
+
+check('las citas y los números de título no se auditan como cifras', () => {
+  const report = verifyNumerals('## 1. Introducción\n\nTexto con cita [1].', [
+    engineSource(1, 'Una fuente con contenido suficiente para respaldar la afirmación principal.'),
+  ]);
+  eq(report.unsupported, []);
+});
+
+check('marca las citas a fuentes con contenido parcial', () => {
+  const report = verifyNumerals('Afirmación [1] y otra [2].', [
+    engineSource(1, 'contenido corto'),
+    engineSource(2, 'contenido '.repeat(200)),
+  ]);
+  eq(report.weakCitations, [1]);
+});
+
+check('las citas de documento no generan cifras falsas', () => {
+  const report = verifyNumerals('La norma lo exige [D1 pág. 12].', [
+    engineSource(1, 'La norma lo exige en su artículo doce.'),
+  ]);
+  eq(report.unsupported, []);
 });
 
 console.log('\nPolíticas del motor');

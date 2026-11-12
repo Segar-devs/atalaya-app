@@ -62,6 +62,7 @@ export async function streamDraft(
       thinking: policy.thinking,
       effort: policy.effort,
       maxTokens: policy.maxOutputTokens,
+      temperature: policy.temperature,
     },
     {
       onText: (chunk) => {

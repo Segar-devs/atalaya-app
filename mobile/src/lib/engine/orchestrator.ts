@@ -23,6 +23,11 @@ import {
   sanitizeCitations,
   streamDraft,
 } from './synth';
+import {
+  collectUnsupported,
+  numeralLimitations,
+  verifyNumerals,
+} from './verify';
 import type { EngineEvent, EngineSource } from './types';
 import type { EngineStorage } from './storage';
 
@@ -255,6 +260,10 @@ export async function runLocalResearch(
     followups: [],
   };
 
+  // Verificación determinista de cifras y citas (sin IA): se ejecuta siempre,
+  // también en modos sin auditoría, porque no gasta saldo.
+  let verify = verifyNumerals(sanitized.markdown, sources);
+
   let audit: AuditState | null = null;
   if (policy.audit) {
     stage('verifying', 'comprobando que cada afirmación esté respaldada');
@@ -273,11 +282,13 @@ export async function runLocalResearch(
     }
 
     let repairs = 0;
-    while (audit?.verdict === 'repair' && repairs < policy.maxRepairs) {
+    // Se repara mientras el auditor lo pida O queden cifras sin respaldo.
+    while (
+      (audit?.verdict === 'repair' || verify.unsupported.length > 0) &&
+      repairs < policy.maxRepairs
+    ) {
       repairs += 1;
-      const unsupported = audit.unsupported
-        .filter((claim) => claim.severity !== 'ok')
-        .map((claim) => claim.claim);
+      const unsupported = collectUnsupported(audit, verify);
       stage('repairing', `corrigiendo ${unsupported.length} afirmación(es)`);
       emit({ type: 'reset' });
 
@@ -318,6 +329,7 @@ export async function runLocalResearch(
         markdown: sanitized.markdown,
         citations: sanitized.citations,
       };
+      verify = verifyNumerals(sanitized.markdown, sources);
 
       if (policy.reaudit) {
         stage('verifying', 're-verificando la corrección');
@@ -358,9 +370,16 @@ export async function runLocalResearch(
   }
 
   const pending = (audit?.unsupported ?? []).filter((claim) => claim.severity !== 'ok');
+  const hasUnsupportedNumbers = verify.unsupported.length > 0;
   let confidence: Confidence = 'media';
-  if (audit) {
-    if (audit.verdict === 'pass' && pending.length === 0) {
+  if (hasUnsupportedNumbers) {
+    confidence = 'baja';
+  } else if (audit) {
+    if (
+      audit.verdict === 'pass' &&
+      pending.length === 0 &&
+      verify.weakCitations.length === 0
+    ) {
       confidence = 'alta';
     } else if (audit.verdict !== 'pass') {
       confidence = 'baja';
@@ -368,6 +387,7 @@ export async function runLocalResearch(
   }
 
   const limitations = [...answer.limitations];
+  limitations.push(...numeralLimitations(verify));
   if (!audit) {
     limitations.push('No se pudo ejecutar la verificación automática de esta respuesta.');
   }
