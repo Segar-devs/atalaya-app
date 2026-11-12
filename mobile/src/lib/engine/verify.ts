@@ -43,6 +43,8 @@ export interface VerifyReport {
 export interface VerifyOptions {
   /** Umbral de contenido completo; 0 desactiva el marcado de citas débiles. */
   fullContentMin?: number;
+  /** Texto del usuario (la pregunta): sus cifras no se auditan como inventadas. */
+  context?: string;
 }
 
 /** Dígitos de una cifra; ignora comas, puntos, espacios, % o símbolos. */
@@ -51,15 +53,15 @@ function digitsOf(raw: string): string {
 }
 
 /**
- * Cifras que importan en una respuesta: años, decimales, miles, cifras de 4+
- * dígitos y porcentajes de cualquier tamaño. Los números de 1–3 cifras sueltos
+ * Cifras que importan en una respuesta: años, decimales, miles, cifras de 3+
+ * dígitos y porcentajes de cualquier tamaño. Los números de 1–2 cifras sueltos
  * (dos fuentes, tres apartados) son ruido y no se auditan.
  *
  * Sin lookbehind/lookahead para que el patrón compile en Hermes; los límites se
- * comprueban en `extractNumerals` con el índice de la coincidencia.
+ * comprueban en `verifyNumerals` con el índice de la coincidencia.
  */
 const NUMERAL_RE =
-  /(?:19|20)\d{2}|\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d{4,}|\d+(?:[.,]\d+)?\s*%/g;
+  /(?:19|20)\d{2}|\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d{3,}|\d+(?:[.,]\d+)?\s*%/g;
 
 /** Cualquier secuencia de cifras (con separadores internos) en una fuente. */
 const NUMBER_RUN_RE = /\d+(?:[.,\s]\d+)*/g;
@@ -75,30 +77,37 @@ function proseForNumerals(markdown: string): string {
     .replace(/`[^`]*`/g, ' ');
 }
 
-interface SourceIndex {
-  n: number;
+interface DigitIndex {
   digitSet: Set<string>;
   digitString: string;
 }
 
-function buildSourceIndex(sources: EngineSource[]): SourceIndex[] {
-  return sources.map((source) => {
-    const digitSet = new Set<string>();
-    for (const match of (source.content ?? '').matchAll(NUMBER_RUN_RE)) {
-      const digits = digitsOf(match[0]);
-      if (digits) {
-        digitSet.add(digits);
-      }
-    }
-    return {
-      n: source.n,
-      digitSet,
-      digitString: (source.content ?? '').replace(/\D+/g, ''),
-    };
-  });
+interface SourceIndex extends DigitIndex {
+  n: number;
 }
 
-function contains(index: SourceIndex, digits: string): boolean {
+/** Índice de cifras de un texto: conjunto exacto + cadena de dígitos. */
+function indexText(text: string): DigitIndex {
+  const digitSet = new Set<string>();
+  for (const match of text.matchAll(NUMBER_RUN_RE)) {
+    const digits = digitsOf(match[0]);
+    if (digits) {
+      digitSet.add(digits);
+    }
+  }
+  return { digitSet, digitString: text.replace(/\D+/g, '') };
+}
+
+function buildSourceIndex(sources: EngineSource[]): SourceIndex[] {
+  return sources.map((source) => ({
+    n: source.n,
+    // Se indexa el contenido completo y el excerpt (snippet): el redactor ve los
+    // dos, así que una cifra que solo esté en el excerpt también está respaldada.
+    ...indexText(`${source.content ?? ''} ${source.excerpt ?? ''}`),
+  }));
+}
+
+function contains(index: DigitIndex, digits: string): boolean {
   if (!digits) {
     return false;
   }
@@ -113,6 +122,11 @@ export function verifyNumerals(
   const fullContentMin = options.fullContentMin ?? FULL_CONTENT_MIN;
   const prose = proseForNumerals(markdown);
   const index = buildSourceIndex(sources);
+  // Las cifras que vienen de la pregunta o del año actual son contexto del
+  // usuario, no invenciones del redactor.
+  const contextIndex = indexText(
+    `${options.context ?? ''} ${new Date().getFullYear()}`,
+  );
 
   const seen = new Set<string>();
   const numerals: NumeralResult[] = [];
@@ -130,6 +144,10 @@ export function verifyNumerals(
     }
     const digits = digitsOf(raw);
     if (!digits || seen.has(digits)) {
+      continue;
+    }
+    // Una cifra que ya venía en la pregunta (o el año actual) no es una invención.
+    if (contains(contextIndex, digits)) {
       continue;
     }
     seen.add(digits);

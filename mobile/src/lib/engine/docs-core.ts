@@ -847,6 +847,7 @@ export async function runDocsResearchCore(
   // diseño, así que no se marcan las citas como «contenido fino».
   let verify = verifyNumerals(sanitized.markdown, bundle.sources, {
     fullContentMin: 0,
+    context: question,
   });
 
   if (policy.audit) {
@@ -906,6 +907,7 @@ export async function runDocsResearchCore(
       removed += sanitized.removed;
       verify = verifyNumerals(sanitized.markdown, bundle.sources, {
         fullContentMin: 0,
+        context: question,
       });
 
       if (policy.reaudit) {

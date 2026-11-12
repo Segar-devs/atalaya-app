@@ -262,7 +262,7 @@ export async function runLocalResearch(
 
   // Verificación determinista de cifras y citas (sin IA): se ejecuta siempre,
   // también en modos sin auditoría, porque no gasta saldo.
-  let verify = verifyNumerals(sanitized.markdown, sources);
+  let verify = verifyNumerals(sanitized.markdown, sources, { context: question });
 
   let audit: AuditState | null = null;
   if (policy.audit) {
@@ -329,7 +329,7 @@ export async function runLocalResearch(
         markdown: sanitized.markdown,
         citations: sanitized.citations,
       };
-      verify = verifyNumerals(sanitized.markdown, sources);
+      verify = verifyNumerals(sanitized.markdown, sources, { context: question });
 
       if (policy.reaudit) {
         stage('verifying', 're-verificando la corrección');

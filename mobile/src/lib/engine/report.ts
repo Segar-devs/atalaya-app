@@ -927,7 +927,7 @@ export async function runLongReport(
       }
     }
 
-    const sectionVerify = verifyNumerals(text, sources);
+    const sectionVerify = verifyNumerals(text, sources, { context: question });
 
     if (policy.audit && text.trim()) {
       stage(
@@ -990,7 +990,7 @@ export async function runLongReport(
       }
 
       // Cifras que siguen sin respaldo tras la corrección.
-      const residual = verifyNumerals(text, sources);
+      const residual = verifyNumerals(text, sources, { context: question });
       if (residual.unsupported.length > 0) {
         unverified += 1;
         sectionWarnings.push(
@@ -1073,7 +1073,7 @@ export async function runLongReport(
   }
 
   const markdown = assembleReport(outline, completed);
-  const reportVerify = verifyNumerals(markdown, sources);
+  const reportVerify = verifyNumerals(markdown, sources, { context: question });
   const limitations = [...plan.caveats];
   if (emptySections > 0) {
     limitations.push(

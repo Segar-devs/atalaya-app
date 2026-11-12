@@ -627,6 +627,25 @@ check('las citas de documento no generan cifras falsas', () => {
   eq(report.unsupported, []);
 });
 
+check('una cifra que viene en la pregunta no se marca como inventada', () => {
+  const report = verifyNumerals(
+    'En 2025 consumió 415 TWh.',
+    [engineSource(1, 'El consumo fue de 415 teravatios hora.')],
+    { context: '¿Cuánto consumió un centro de datos en 2025?' },
+  );
+  eq(report.unsupported, []);
+  eq(report.numerals.map((numeral) => numeral.raw), ['415']);
+});
+
+check('una cifra que solo está en el excerpt también cuenta como respaldada', () => {
+  const source: EngineSource = {
+    ...engineSource(1, ''),
+    excerpt: 'La cifra oficial fue de 415 teravatios hora en el informe.',
+  };
+  const report = verifyNumerals('Consumió 415 TWh [1].', [source]);
+  eq(report.unsupported, []);
+});
+
 console.log('\nPolíticas del motor');
 
 check('el modo rápido no audita y el profundo sí', () => {
