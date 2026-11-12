@@ -217,6 +217,7 @@ export default function DocumentsScreen() {
     setError(null);
     setExportOpen(false);
     run.start(question.trim());
+    setQuestion('');
   };
 
   const openSource = useCallback((source: ApiSource) => {

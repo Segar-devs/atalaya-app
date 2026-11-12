@@ -62,6 +62,7 @@ export default function ReportScreen() {
     Keyboard.dismiss();
     setExportOpen(false);
     report.start(question, pages, language);
+    setQuestion('');
   };
 
   const close = () => {
