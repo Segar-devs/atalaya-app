@@ -2,14 +2,14 @@
     "expo":  {
                  "name":  "Atalaya",
                  "slug":  "atalaya",
-                 "version":  "0.9.0",
+                 "version":  "0.10.0",
                  "orientation":  "portrait",
                  "icon":  "./assets/images/icon.png",
                  "scheme":  "atalaya",
                  "userInterfaceStyle":  "dark",
                  "android":  {
                                  "package":  "com.atalaya.research",
-                                 "versionCode":  23,
+                                 "versionCode":  24,
                                  "adaptiveIcon":  {
                                                       "backgroundColor":  "#0E1113",
                                                       "foregroundImage":  "./assets/images/adaptive-foreground.png",
@@ -42,7 +42,8 @@
                                                      }
                                      }
                                  ],
-                                 "react-native-pdf-jsi"
+                                 "react-native-pdf-jsi",
+                                 "./plugins/with-background-actions"
                              ],
                  "experiments":  {
                                      "reactCompiler":  true

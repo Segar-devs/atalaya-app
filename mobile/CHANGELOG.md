@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.10.0 · 11 de noviembre de 2026
+
+Informes en segundo plano.
+
+- Servicio en primer plano (`dataSync`) con **notificación de progreso**:
+  «Sección 4 de 24». El informe sigue escribiéndose con la pantalla apagada o
+  usando otras apps.
+- Config plugin propio (`plugins/with-background-actions.js`) que declara los
+  permisos y el servicio en el AndroidManifest (Android 14+).
+- Se apoya en el checkpoint de 0.9.0: si HyperOS mata el proceso igualmente, al
+  volver se reanuda desde la última sección.
+- Dependencia `react-native-background-actions` (v4, `dataSync`).
+
 ## 0.9.0 · 2 de noviembre de 2026
 
 Checkpoint y reanudación de informes largos.

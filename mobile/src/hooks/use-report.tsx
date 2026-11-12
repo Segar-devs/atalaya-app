@@ -11,6 +11,11 @@ import {
 
 import { ApiError } from '@/lib/api';
 import {
+  startForegroundReport,
+  stopForegroundReport,
+  updateForegroundReport,
+} from '@/lib/background-service';
+import {
   deleteReport,
   listUnfinishedReports,
   loadReport,
@@ -176,6 +181,8 @@ export function ReportProvider({ children }: PropsWithChildren) {
           }
         : null;
 
+      void startForegroundReport(1);
+
       const client = new DeepSeekClient(settings.deepseekKey);
       runLongReport(
         { question, language, pages },
@@ -211,7 +218,19 @@ export function ReportProvider({ children }: PropsWithChildren) {
           },
         },
         (event: EngineEvent) => {
-          if (event.type === 'done') {
+          if (event.type === 'plan') {
+            const outline = event.outline as ReportOutline | undefined;
+            void updateForegroundReport(0, outline?.sections.length ?? 0, 'Índice listo');
+          } else if (event.type === 'progress') {
+            const current = Number(event.current ?? 0);
+            const total = Number(event.total ?? 0);
+            void updateForegroundReport(
+              current,
+              total,
+              `Sección ${current} de ${total} · ${String(event.label ?? '')}`,
+            );
+          } else if (event.type === 'done') {
+            void stopForegroundReport();
             const result = event.result as ResearchResult;
             void markReportStatus(reportId, 'done');
             saveResearch(result, language)
@@ -219,6 +238,8 @@ export function ReportProvider({ children }: PropsWithChildren) {
                 setState((current) => ({ ...current, savedId: id }));
               })
               .catch(() => undefined);
+          } else if (event.type === 'error') {
+            void stopForegroundReport();
           }
           setState((current) => applyEvent(current, event));
         },
@@ -349,12 +370,14 @@ export function ReportProvider({ children }: PropsWithChildren) {
 
   const cancel = useCallback(() => {
     controllerRef.current?.abort();
+    void stopForegroundReport();
     setState((current) => ({ ...current, status: 'aborted' }));
   }, []);
 
   const discard = useCallback(
     async (id?: string) => {
       controllerRef.current?.abort();
+      void stopForegroundReport();
       const target = id ?? state.reportId;
       if (target) {
         await deleteReport(target);
@@ -367,6 +390,7 @@ export function ReportProvider({ children }: PropsWithChildren) {
 
   const reset = useCallback(() => {
     controllerRef.current?.abort();
+    void stopForegroundReport();
     setState(INITIAL);
   }, []);
 
