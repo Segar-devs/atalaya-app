@@ -121,10 +121,12 @@ export default function HomeScreen() {
       return;
     }
     Keyboard.dismiss();
+    const next = question.trim();
+    setQuestion('');
     router.push({
       pathname: '/research',
       params: {
-        q: question.trim(),
+        q: next,
         mode,
         lang: language,
       },
