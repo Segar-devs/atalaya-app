@@ -40,9 +40,8 @@ export function ExportSheet({ visible, document, onClose }: ExportSheetProps) {
   const language = document?.language ?? settings.language;
 
   const close = () => {
-    if (busy) {
-      return;
-    }
+    // Cerrar siempre debe funcionar: si una exportación tarda, el usuario no
+    // puede quedar atrapado en el modal. La tarea sigue o termina sola.
     setError(null);
     onClose();
   };

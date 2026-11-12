@@ -20,6 +20,30 @@ interface BackgroundServiceApi {
   stop: () => Promise<void>;
 }
 
+/**
+ * Android 13+ exige conceder POST_NOTIFICATIONS en tiempo de ejecución. Sin
+ * ella el servicio en primer plano arranca igual, pero la notificación no se
+ * muestra. El permiso ya está declarado en el manifiesto.
+ */
+async function ensureNotificationPermission(): Promise<void> {
+  try {
+    const { PermissionsAndroid, Platform } = await import('react-native');
+    if (Platform.OS !== 'android' || Number(Platform.Version) < 33) {
+      return;
+    }
+    const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (!permission) {
+      return;
+    }
+    const granted = await PermissionsAndroid.check(permission);
+    if (!granted) {
+      await PermissionsAndroid.request(permission);
+    }
+  } catch {
+    // Sin permiso el informe sigue; solo no aparece la notificación.
+  }
+}
+
 let servicePromise: Promise<BackgroundServiceApi | null> | undefined;
 
 function getService(): Promise<BackgroundServiceApi | null> {
@@ -40,6 +64,7 @@ export async function startForegroundReport(total: number): Promise<void> {
     if (service.isRunning()) {
       return;
     }
+    await ensureNotificationPermission();
     // Mantiene vivo el servicio: no se resuelve hasta que stop() hace que
     // isRunning() pase a false. El informe corre en el árbol principal.
     const keepAlive = async () => {

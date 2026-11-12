@@ -30,6 +30,7 @@ import {
 import { POLICIES } from '../src/lib/engine/policies';
 import { verifyNumerals } from '../src/lib/engine/verify';
 import type { EngineSource } from '../src/lib/engine/types';
+import { buildPdfBytes } from '../src/lib/pdf-export';
 import type { ApiSource, ResearchResult } from '../src/lib/types';
 
 let passed = 0;
@@ -547,6 +548,61 @@ check('la antigüedad de la caché se lee en lenguaje natural', () => {
   ok(cacheAge(7200, 'es').includes('2 h'), cacheAge(7200, 'es'));
 });
 
+console.log('\nPDF propio (sin WebView)');
+
+function pdfText(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString('latin1');
+}
+
+check('el PDF empieza con la firma y termina en EOF', () => {
+  const bytes = buildPdfBytes(DOCUMENT);
+  const text = pdfText(bytes);
+  ok(text.startsWith('%PDF-1.4'), 'falta la firma PDF');
+  ok(text.trimEnd().endsWith('%%EOF'), 'falta %%EOF');
+});
+
+check('la tabla xref apunta a la sección real', () => {
+  const text = pdfText(buildPdfBytes(DOCUMENT));
+  const match = /startxref\s+(\d+)/.exec(text);
+  ok(match, 'falta startxref');
+  ok(text.slice(Number(match![1]), Number(match![1]) + 4) === 'xref', 'xref mal posicionada');
+});
+
+check('el PDF tiene catálogo, páginas y fuentes WinAnsi', () => {
+  const text = pdfText(buildPdfBytes(DOCUMENT));
+  ok(text.includes('/Type /Catalog'), 'falta catálogo');
+  ok(text.includes('/Type /Pages'), 'faltan páginas');
+  ok(text.includes('/BaseFont /Helvetica'), 'falta Helvetica');
+  ok(text.includes('/WinAnsiEncoding'), 'falta WinAnsi');
+});
+
+check('el PDF conserva acentos y el contenido', () => {
+  const text = pdfText(
+    buildPdfBytes({
+      ...DOCUMENT,
+      markdown: '## Administración pública\n\nEl **Estado** y la [1] educación.',
+    }),
+  );
+  ok(text.includes('Administración pública'), 'falta el título con acentos');
+  ok(text.includes('Estado'), 'falta el contenido');
+});
+
+check('el PDF del informe lleva portada, índice y bibliografía', () => {
+  const text = pdfText(
+    buildPdfBytes({
+      ...DOCUMENT,
+      mode: 'report',
+      title: 'Informe de prueba',
+      markdown:
+        '# Informe de prueba\n\n## 1. Uno\n\nTexto [1].\n\n## 2. Dos\n\nMás [1].',
+      sources: [SOURCES[0]],
+    }),
+  );
+  ok(text.includes('ÍNDICE'), 'falta el índice');
+  ok(text.includes('BIBLIOGRAFÍA'), 'falta la bibliografía');
+  ok(text.includes('Informe de prueba'), 'falta el título');
+});
+
 console.log('\nVerificación determinista (antihallucinación)');
 
 function engineSource(n: number, content: string): EngineSource {
@@ -681,8 +737,9 @@ check('cada modo puede responder con al menos una fuente', () => {
 // Deja los artefactos para revisarlos a mano (abrir el .docx en Word).
 mkdirSync('evals', { recursive: true });
 writeFileSync('evals/muestra.docx', bytes);
+writeFileSync('evals/muestra.pdf', buildPdfBytes(DOCUMENT));
 writeFileSync('evals/muestra.html', documentHtml(DOCUMENT), 'utf8');
-console.log('\nArtefactos: evals/muestra.docx, evals/muestra.html');
+console.log('\nArtefactos: evals/muestra.docx, evals/muestra.pdf, evals/muestra.html');
 
 console.log(`\n${passed} pruebas correctas, ${failures.length} fallos`);
 if (failures.length > 0) {
