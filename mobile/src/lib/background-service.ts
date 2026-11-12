@@ -1,34 +1,60 @@
-import BackgroundService from 'react-native-background-actions';
-
 /**
  * Mantiene un servicio en primer plano (`dataSync`) para que Android no mate el
  * proceso mientras el informe se escribe con la pantalla apagada o en otra app.
  *
  * El trabajo real sigue corriendo en el árbol principal (el runner de informes);
  * aquí solo se ancla el proceso y se actualiza la notificación de progreso.
+ *
+ * La importación es perezosa y con guarda: si el módulo nativo no está
+ * disponible en este entorno, la app arranca igualmente y el servicio queda
+ * desactivado (el checkpoint de informes sigue protegiendo contra la pérdida).
  */
 
-// Mantiene vivo el servicio. La promesa no se resuelve hasta que se llama a
-// stop(), momento en que `isRunning()` pasa a false y el bucle termina.
-const keepAliveTask = async (): Promise<void> => {
-  await new Promise<void>((resolve) => {
-    const check = () => {
-      if (BackgroundService.isRunning()) {
-        setTimeout(check, 1000);
-      } else {
-        resolve();
-      }
-    };
-    check();
-  });
-};
+interface BackgroundServiceApi {
+  isRunning: () => boolean;
+  start: (
+    task: () => Promise<void>,
+    options: Record<string, unknown>,
+  ) => Promise<void>;
+  updateNotification: (data: Record<string, unknown>) => Promise<void>;
+  stop: () => Promise<void>;
+}
+
+let servicePromise: Promise<BackgroundServiceApi | null> | undefined;
+
+function getService(): Promise<BackgroundServiceApi | null> {
+  if (!servicePromise) {
+    servicePromise = import('react-native-background-actions')
+      .then((mod) => (mod && (mod.default ?? mod)) as unknown as BackgroundServiceApi)
+      .catch(() => null);
+  }
+  return servicePromise;
+}
 
 export async function startForegroundReport(total: number): Promise<void> {
+  const service = await getService();
+  if (!service) {
+    return;
+  }
   try {
-    if (BackgroundService.isRunning()) {
+    if (service.isRunning()) {
       return;
     }
-    await BackgroundService.start(keepAliveTask, {
+    // Mantiene vivo el servicio: no se resuelve hasta que stop() hace que
+    // isRunning() pase a false. El informe corre en el árbol principal.
+    const keepAlive = async () => {
+      await new Promise<void>((resolve) => {
+        const check = () => {
+          if (service.isRunning()) {
+            setTimeout(check, 1000);
+          } else {
+            resolve();
+          }
+        };
+        check();
+      });
+    };
+    await service.start(keepAlive, {
       taskName: 'AtalayaInforme',
       taskTitle: 'Atalaya · informe',
       taskDesc: 'Preparando el informe…',
@@ -40,8 +66,7 @@ export async function startForegroundReport(total: number): Promise<void> {
       parameters: {},
     });
   } catch {
-    // Sin servicio nativo (p. ej. entorno no soportado): el informe sigue en
-    // primer plano y el checkpoint protege contra la muerte del proceso.
+    // sin servicio: el informe sigue en primer plano y el checkpoint protege
   }
 }
 
@@ -50,8 +75,12 @@ export async function updateForegroundReport(
   total: number,
   label: string,
 ): Promise<void> {
+  const service = await getService();
+  if (!service) {
+    return;
+  }
   try {
-    await BackgroundService.updateNotification({
+    await service.updateNotification({
       taskDesc: label || 'Escribiendo el informe…',
       progressBar: {
         max: Math.max(1, total),
@@ -65,9 +94,13 @@ export async function updateForegroundReport(
 }
 
 export async function stopForegroundReport(): Promise<void> {
+  const service = await getService();
+  if (!service) {
+    return;
+  }
   try {
-    if (BackgroundService.isRunning()) {
-      await BackgroundService.stop();
+    if (service.isRunning()) {
+      await service.stop();
     }
   } catch {
     // no-op
