@@ -12,14 +12,14 @@ export const LOCAL_CONFIG: AppConfig = {
   citation_pattern: '\\[(\\d{1,2})\\]',
   default_language: 'es',
   languages: [
-    { code: 'es', label: 'EspaÃ±ol' },
+    { code: 'es', label: 'Español' },
     { code: 'en', label: 'English' },
   ],
   modes: [
     {
       id: 'quick',
-      label: 'RÃ¡pido',
-      summary: 'Una bÃºsqueda directa. Sin verificaciÃ³n: para datos simples.',
+      label: 'Rápido',
+      summary: 'Una búsqueda directa. Sin verificación: para datos simples.',
       audited: false,
       typical_seconds: [7, 10],
       min_sources: 1,
@@ -27,15 +27,15 @@ export const LOCAL_CONFIG: AppConfig = {
     {
       id: 'deep',
       label: 'Profundo',
-      summary: 'Varias bÃºsquedas, lectura de fuentes y verificaciÃ³n de cada afirmaciÃ³n.',
+      summary: 'Varias búsquedas, lectura de fuentes y verificación de cada afirmación.',
       audited: true,
       typical_seconds: [30, 50],
       min_sources: 2,
     },
     {
       id: 'academic',
-      label: 'AcadÃ©mico',
-      summary: 'Solo literatura cientÃ­fica y editoriales (arXiv, Nature, PubMedâ€¦).',
+      label: 'Académico',
+      summary: 'Solo literatura científica y editoriales (arXiv, Nature, PubMed…).',
       audited: true,
       typical_seconds: [45, 60],
       min_sources: 2,
@@ -43,7 +43,7 @@ export const LOCAL_CONFIG: AppConfig = {
     {
       id: 'news',
       label: 'Noticias',
-      summary: 'Ãšltimos 7 dÃ­as, centrado en hechos recientes.',
+      summary: 'Últimos 7 días, centrado en hechos recientes.',
       audited: true,
       typical_seconds: [10, 20],
       min_sources: 2,
@@ -57,5 +57,3 @@ export const LOCAL_CONFIG: AppConfig = {
     budget_guard: true,
   },
 };
-
-
