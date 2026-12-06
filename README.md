@@ -1,227 +1,113 @@
 # Atalaya
 
-App Android de investigación web con **DeepSeek**. Planifica, busca, lee, redacta y
-**verifica con citas**; si no hay evidencia, se abstiene.
+**AI-powered research app for Android.** It plans, searches, reads, writes and
+**verifies every claim against its sources** — and refuses to answer when there is
+no evidence.
 
-> Si no está en las fuentes, no se afirma.
+> If it is not in the sources, it is not stated.
 
-Construida con **React Native + Expo + TypeScript**, con el motor corriendo en el
-propio teléfono. El backend FastAPI se conserva como referencia (legado), pero la
-app **no depende de ningún servidor**.
+Built with React Native + Expo + TypeScript. The research engine runs **on the phone**
+and calls the LLM directly: no server, no account, no data leaving the device.
 
 ---
 
-## 🧭 Cómo funciona
+## What it solves
 
-```
-Pregunta
-   → Planificar      (1-5 consultas)
-   → Buscar          (herramientas de DeepSeek)
-   → Leer            (texto de las fuentes)
-   → Redactar        (streaming por etapas)
-   → Verificar       (cada afirmación contra las fuentes)
-   → Abstenerse      (si no hay evidencia)
-   → Entregar        (respuesta + citas + confianza)
-```
-
-El motor emite eventos tipados (`stage`, `plan`, `sources`, `delta`, `thinking`,
-`reset`, `cached`, `audit`, `done`, `error`) que la UI consume en tiempo real.
-
-## 📱 Un solo modo: directo
-
-| Componente | Dónde vive |
+| Problem | How Atalaya handles it |
 |---|---|
-| Motor de investigación | `mobile/src/lib/engine/` |
-| Clave de DeepSeek | `expo-secure-store` (cifrada en el teléfono) |
-| Historial, caché e informes | SQLite local |
-| Servidor | **Ninguno** en el camino de la app |
-
-La app llama directamente a DeepSeek. La clave nunca se incluye en el APK ni en
-el repositorio.
-
-## ✨ Funcionalidad
-
-- **Inicio**: buscador, modos, sugerencias, recientes y estado del motor.
-- **Investigación**: streaming por lotes, etapas, fuentes, citas pulsables,
-  verificación, limitaciones y seguimiento.
-- **Informe largo**: 10, 30 o 60 páginas con índice y bibliografía, reanudable.
-- **Biblioteca**: historial local, búsqueda y filtros por confianza.
-- **Documentos**: análisis de documentos y extracción de texto.
-- **Exportación**: PDF y Word generados en el teléfono.
-- **Ajustes**: clave, límite de gasto, idioma y modo por defecto.
+| Chatbots invent facts | Every answer is checked against the fetched sources; unsupported claims are flagged |
+| "Where did this come from?" | Inline citations `[n]`, clickable, with the source text stored locally |
+| Research takes hours | Plan → search → read → write → verify in one pass, streamed live |
+| No signal, no notes | History, cache and reports live in SQLite on the phone |
 
 ---
 
-## 🛠️ Stack
+## Screenshots
 
-| Parte | Tecnología |
+| Home | Modes | Long report |
+|---|---|---|
+| ![Home](docs/screenshots/01-inicio.png) | ![Modes](docs/screenshots/02-modos.png) | ![Long report](docs/screenshots/03-informe-largo.png) |
+
+| Settings | API key | Library |
+|---|---|---|
+| ![Settings](docs/screenshots/04-ajustes.png) | ![Key](docs/screenshots/05-clave.png) | ![Library](docs/screenshots/06-biblioteca.png) |
+
+| Documents |
+|---|
+| ![Documents](docs/screenshots/07-documentos.png) |
+
+---
+
+## Features
+
+- **Research**: streaming by stages, planned queries, sources, clickable citations,
+  confidence, limitations and follow-up questions.
+- **Long reports**: 10, 30 or 60 pages with table of contents and bibliography,
+  resumable section by section.
+- **Library**: local history, search and filters by confidence.
+- **Documents**: extract and analyse text from your own files.
+- **Export**: PDF and Word generated **on the phone**.
+- **Settings**: API key stored in the device keychain, daily budget, language, default mode.
+- **Modes**: quick, deep, academic and news, each with its own retrieval and verification policy.
+
+---
+
+## Stack
+
+| Part | Technology |
 |---|---|
 | App | React Native 0.88 + Expo SDK 58 + TypeScript |
-| Navegación | Expo Router |
-| UI | Material 3 (tokens propios), React Native Reanimated |
-| Datos locales | SQLite (`expo-sqlite`) |
-| Secretos | `expo-secure-store` |
-| Motor | DeepSeek API (chat, search, fetch) |
-| Backend (legado) | FastAPI + Pydantic + httpx + python-docx |
+| Navigation | Expo Router |
+| UI | Material 3 tokens, Reanimated |
+| Local data | SQLite (`expo-sqlite`) |
+| Secrets | `expo-secure-store` |
+| Engine | DeepSeek API (chat, search, fetch) |
+| Legacy backend | FastAPI + Pydantic (reference and tests only) |
 
 ---
 
-## 📁 Estructura
+## Run it
 
-```
-atalaya-app/
-├── mobile/                 # App Android (Expo + React Native + TypeScript)
-│   ├── src/app/            # Rutas: inicio, investigación, biblioteca, ajustes…
-│   ├── src/lib/engine/     # Motor: planificador, retriever, sintetizador, auditor
-│   ├── src/components/     # Sistema visual y componentes
-│   ├── web-shims/          # Shims para la vista previa web (no afectan Android)
-│   └── scripts/            # Pruebas, evals y compilación del APK
-├── docs/                   # Arquitectura, motor, diseño, pruebas, API legada
-│   └── screenshots/        # Capturas de la app
-├── backend/                # FastAPI (legado): referencia y tests
-└── README.md
-```
-
----
-
-## 🖼️ Capturas
-
-| Inicio | Modos | Informe largo |
-|---|---|---|
-| ![Inicio](docs/screenshots/01-inicio.png) | ![Modos](docs/screenshots/02-modos.png) | ![Informe largo](docs/screenshots/03-informe-largo.png) |
-
-| Ajustes | Clave | Biblioteca |
-|---|---|---|
-| ![Ajustes](docs/screenshots/04-ajustes.png) | ![Clave](docs/screenshots/05-clave.png) | ![Biblioteca](docs/screenshots/06-biblioteca.png) |
-
-| Documentos |
-|---|
-| ![Documentos](docs/screenshots/07-documentos.png) |
-
----
-
-## 🚀 Desarrollo
-
-### Requisitos
-
-- Node 24+
-- Android 8+ (arm64) para el teléfono
-- Una clave de DeepSeek ([platform.deepseek.com](https://platform.deepseek.com/api_keys))
-
-### App
-
-```powershell
+```bash
 cd mobile
 npm install
-npx expo start          # Expo Go o emulador
+npx expo start        # Expo Go or emulator
 npm run typecheck
+npm run test:local    # 63 tests, no network, no API spend
 ```
 
-### APK
+APK builds are local and **not published in the repository**:
 
-El APK **no se incluye en el repositorio**. Se compila localmente:
-
-```powershell
+```bash
 cd mobile
-.\scripts\build_apk.ps1
-# genera builds/atalaya-<version>-arm64.apk
-adb install -r "builds\atalaya-0.11.0-arm64.apk"
-```
-
-Guía completa: [`mobile/BUILD_ANDROID.md`](mobile/BUILD_ANDROID.md).
-
-### Vista previa web (opcional)
-
-La app puede renderizarse en el navegador para revisar la UI:
-
-```powershell
-cd mobile
-npx expo start --web
-```
-
-Los shims de `mobile/web-shims/` permiten que los módulos nativos no rompan la
-versión web. **No afectan la app Android.**
-
-### Clave
-
-Abre **Ajustes**, pega la clave, guarda y pulsa **Probar conexión**. Se guarda
-cifrada en el teléfono.
-
----
-
-## 🧪 Pruebas
-
-### App (sin red, sin saldo)
-
-```powershell
-cd mobile
-npm run typecheck
-npm run test:local      # 63 pruebas
-```
-
-Cubre parser de Markdown, streaming, PDF, `.docx`, formato y políticas del motor.
-
-### Motor real (consume saldo)
-
-```powershell
-cd mobile
-$env:DEEPSEEK_API_KEY = "sk-..."
-npm run eval:engine     # preguntas reales; informe en evals/
-```
-
-### Backend (legado)
-
-```powershell
-cd backend
-uv sync
-uv run pytest -q        # 74 pruebas
-uv run ruff check .
+./scripts/build_apk.ps1
 ```
 
 ---
 
-## 🔐 Seguridad y privacidad
+## Tests
 
-| Medida | Detalle |
-|---|---|
-| Clave de DeepSeek | Solo en `expo-secure-store`; nunca en código, `.env` del repo ni APK |
-| Datos | Historial y caché en SQLite local; no hay servidor |
-| Secretos | `.env` y `backend/.env` ignorados por Git |
-| Backend legado | Token compartido, rate limit, tope de gasto y errores sin fugas |
-| Evals | Leen `DEEPSEEK_API_KEY` de una variable de entorno, no del repositorio |
+| Layer | Command | Count |
+|---|---|---|
+| App logic (parser, PDF, DOCX, engine policies) | `npm run test:local` | 63 |
+| Legacy backend | `pytest` in `backend/` | 74 |
+| Real engine (costs API credit) | `npm run eval:engine` | manual |
 
 ---
 
-## 📚 Documentación
+## Security
 
-- [Arquitectura](docs/arquitectura.md)
-- [Motor local](docs/motor-local.md)
-- [Sistema de diseño](docs/diseno.md)
-- [Pruebas](docs/pruebas.md)
-- [Auditoría del backend](docs/auditoria-backend.md)
-- [Mejoras propuestas](docs/mejoras.md)
-- [Contrato HTTP legado](docs/api.md)
+- The API key lives only in `expo-secure-store`; never in code, `.env` or the APK.
+- No server in the app path: the phone talks to the model provider directly.
+- History and cache stay in local SQLite.
+- No telemetry.
 
 ---
 
-## 📈 Roadmap
+[English](README.md) | [Español](README.es.md)
 
-- [x] App autónoma (motor directo, sin PC)
-- [x] Exportación PDF y Word en el teléfono
-- [x] Informes largos reanudables
-- [x] Capturas y documentación
-- [ ] Ampliar evals a 15 preguntas
-- [ ] Tema claro
-- [ ] Sincronización opcional entre dispositivos
+## License
 
----
-
-## 🔗 Repositorio
-
-<https://github.com/Segar-devs/atalaya-app>
-
----
-
-## 📄 Licencia
-
-MIT © 2026 Segar Devs. Consulta [LICENSE](LICENSE).
+Proprietary. Copyright © 2026 Segar Devs. All rights reserved.
+Reading and evaluation allowed; use, copying, modification or distribution without
+written permission is not. See [LICENSE](LICENSE).

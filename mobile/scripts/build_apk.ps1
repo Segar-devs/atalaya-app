@@ -76,7 +76,9 @@ try {
 
     $builds = Join-Path $source "builds"
     New-Item -ItemType Directory $builds -Force | Out-Null
-    $target = Join-Path $builds ("atalaya-" + $version + "-" + $Abi + ".apk")
+    # Nombre estable: arm64-v8a -> arm64 (como el resto de builds)
+    $abiShort = $Abi -replace "-v8a$", ""
+    $target = Join-Path $builds ("atalaya-" + $version + "-" + $abiShort + ".apk")
     Copy-Item $apk $target -Force
 
     Write-Host ""
