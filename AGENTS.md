@@ -3,18 +3,15 @@
 App personal de investigación web (estilo Perplexity) con DeepSeek como motor.
 Plataforma objetivo: **Android** (teléfono personal). iOS no es requisito.
 
-Dos modos:
-
-- **Directo (predeterminado):** el motor corre en el teléfono y llama a DeepSeek.
-  La clave vive en `expo-secure-store`. No necesita PC.
-- **PC (opcional):** la app llama al backend FastAPI, que guarda la clave.
+**Un solo modo:** el motor corre en el teléfono y llama a DeepSeek directamente.
+La clave vive en `expo-secure-store`. No hay backend en el camino de la app.
 
 ## Estructura
 
 ```
-backend/    FastAPI (modo PC): pipeline, contratos, caché, gasto, feedback
-mobile/     app Android: motor directo en TypeScript + UI
-docs/       arquitectura.md, api.md, motor-local.md, diseno.md
+mobile/     app Android: motor en TypeScript + UI
+docs/       arquitectura.md, api.md (legado), motor-local.md, diseno.md
+backend/    FastAPI (legado): se conserva como referencia y para sus tests
 ```
 
 ## Comandos
@@ -35,26 +32,19 @@ npm run eval:engine            # 3 preguntas reales en DeepSeek (gasta ~$0.03)
 npx tsx scripts/test-deepseek.ts
 npx tsx scripts/test-engine.ts
 npx tsx scripts/test-docx.ts
-
-# Backend (opcional)
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-uv run pytest -q
-uv run ruff check .
 ```
 
 ## Reglas duras
 
-1. **La clave de DeepSeek del modo directo vive solo en `expo-secure-store`.** Nunca
-   en el código, en `.env` del repo ni en Git. La del backend vive en
-   `backend/.env` y tampoco se versiona.
-2. En modo PC, la app envía `X-Atalaya-Token` (SecureStore).
-3. No cambiar el contrato del backend (`docs/api.md`) sin actualizar documento y tests.
-4. Los tests del backend deben seguir en verde; añadir uno por cambio de comportamiento.
-5. El motor directo debe conservar los invariantes: sin evidencia no hay respuesta,
-   las citas siempre resuelven, y las abstenciones no se cachean.
-6. Modo simulado del backend (`MOCK_MODE=1`) para probar la UI sin gastar saldo.
+1. **La clave de DeepSeek vive solo en `expo-secure-store`.** Nunca en el código,
+   en `.env` del repo ni en Git.
+2. No hay backend en la app: ninguna pantalla debe depender de un servidor.
+3. El motor debe conservar los invariantes: sin evidencia no hay respuesta, las
+   citas siempre resuelven y las abstenciones no se cachean.
+4. Los informes largos deben poder reanudarse: cada sección cerrada se guarda en
+   SQLite antes de continuar.
+5. No se cambia el comportamiento de un modo sin actualizar
+   [`docs/motor-local.md`](docs/motor-local.md) y sus pruebas.
 
 ## Pruebas
 
@@ -96,14 +86,17 @@ No negociables de UI:
 - Un solo acento (latón); superficies neutras.
 - Tipografía: serif para titulares, sans para cuerpo; cuerpo mínimo 16.
 
-## Contrato de API (resumen)
+## Eventos del motor
 
-`POST /api/research` → SSE con eventos:
-`stage`, `plan`, `sources`, `delta`, `thinking`, `reset`, `cached`, `audit`, `done`, `error`.
+El motor emite eventos tipados (`EngineEvent`) hacia la UI:
+
+`stage`, `plan`, `sources`, `delta`, `thinking`, `reset`, `cached`, `audit`,
+`done`, `error`.
 
 - `reset` → vaciar el texto acumulado.
 - `cached` → resultado guardado; mostrar "guardado hace X".
 - Nunca asumir que `done` llega: puede terminar en `error`.
 - Citas en Markdown `[n]`; regex `\[(\d{1,2})\]`.
 
-Detalle completo: [`docs/api.md`](docs/api.md).
+Detalle: [`docs/motor-local.md`](docs/motor-local.md).
+El contrato HTTP antiguo queda en [`docs/api.md`](docs/api.md) como referencia.

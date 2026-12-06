@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api-error';
 import { saveResearch } from '@/lib/db';
 import { DeepSeekClient } from '@/lib/engine';
 import { runDocsResearch } from '@/lib/engine/docs';

@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import {
   createContext,
@@ -14,38 +13,16 @@ import type { Language, Mode } from './types';
 
 const STORAGE_KEY = 'atalaya.settings.v1';
 
-export type Provider = 'direct' | 'backend';
-
 export interface AppSettings {
-  provider: Provider;
   deepseekKey: string;
   dailyBudgetUsd: number;
-  apiUrl: string;
-  token: string;
   language: Language;
   defaultMode: Mode;
 }
 
-function guessApiUrl(): string {
-  const fromEnv = process.env.EXPO_PUBLIC_API_URL;
-  if (fromEnv) {
-    return fromEnv.replace(/\/+$/, '');
-  }
-  // En Expo Go, hostUri es la IP del PC en la red local (p. ej. 192.168.1.10:8081).
-  const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  if (host) {
-    return `http://${host}:8000`;
-  }
-  // Emulador Android sin Expo Go.
-  return 'http://10.0.2.2:8000';
-}
-
 const defaults: AppSettings = {
-  provider: 'direct',
   deepseekKey: '',
   dailyBudgetUsd: 2,
-  apiUrl: guessApiUrl(),
-  token: '',
   language: 'es',
   defaultMode: 'deep',
 };
@@ -72,13 +49,14 @@ export function SettingsProvider({ children }: PropsWithChildren) {
         const raw = await SecureStore.getItemAsync(STORAGE_KEY);
         if (raw && mounted) {
           const parsed = JSON.parse(raw) as Partial<AppSettings>;
+          // Solo se conservan los ajustes vigentes: los campos del antiguo modo
+          // PC (apiUrl, token, provider) se descartan al leer.
           setSettings({
             ...defaults,
-            ...parsed,
-            // El modo PC se retiró de la app: si un ajuste antiguo lo tenía
-            // guardado, se migra al motor directo sin pedir nada al usuario.
-            provider: 'direct',
-            apiUrl: (parsed.apiUrl || defaults.apiUrl).replace(/\/+$/, ''),
+            deepseekKey: parsed.deepseekKey ?? defaults.deepseekKey,
+            dailyBudgetUsd: parsed.dailyBudgetUsd ?? defaults.dailyBudgetUsd,
+            language: parsed.language ?? defaults.language,
+            defaultMode: parsed.defaultMode ?? defaults.defaultMode,
           });
         }
       } catch {
@@ -104,13 +82,7 @@ export function SettingsProvider({ children }: PropsWithChildren) {
 
   const update = useCallback(
     async (patch: Partial<AppSettings>) => {
-      const next = { ...settings, ...patch, provider: 'direct' as const };
-      let url = next.apiUrl.trim().replace(/\/+$/, '');
-      if (url && !/^https?:\/\//i.test(url)) {
-        url = `http://${url}`;
-      }
-      next.apiUrl = url;
-      next.token = next.token.trim();
+      const next = { ...settings, ...patch };
       next.deepseekKey = next.deepseekKey.trim();
       next.dailyBudgetUsd = Math.max(0, Number(next.dailyBudgetUsd) || 0);
       setSettings(next);

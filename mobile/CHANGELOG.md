@@ -1,5 +1,53 @@
 # Cambios
 
+## 0.11.0 — 6 de diciembre de 2026
+
+**Retirado el modo PC.** La app es autónoma y ya no habla con ningún servidor.
+
+- Se eliminan de la app: el proveedor (`direct`/`backend`), la URL del backend,
+  el token `X-Atalaya-Token`, el cliente HTTP (`lib/api.ts`) y el streaming SSE
+  (`lib/sse.ts`).
+- Ajustes ya no pide token ni URL; solo la clave de DeepSeek.
+- Los documentos y la exportación a Word usan siempre el motor local.
+- Los ajustes antiguos se migran solos: se ignoran `apiUrl`, `token` y
+  `provider` al leerlos.
+- `backend/` se conserva como referencia histórica; no forma parte de la app.
+
+## 0.10.8 — 12 de noviembre de 2026
+
+- Corregido el mojibake de las etiquetas de modos en `config.ts`.
+
+## 0.10.7 — 12 de noviembre de 2026
+
+- PDF de documentos: si el extractor devuelve `fullText` vacío, se reconstruye
+  desde las páginas (antes un PDF legible podía marcarse como escaneado).
+- PDF generado en el teléfono sin WebView.
+- Permiso de notificaciones para el servicio en primer plano.
+
+## 0.10.6 — 12 de noviembre de 2026
+
+- El auditor ve todas las fuentes; confianza media cuando solo hay detalles
+  menores.
+- La caché se invalida por versión del motor.
+
+## 0.10.5 — 12 de noviembre de 2026
+
+- Compilación de diagnóstico (sin cambios de producto).
+
+## 0.10.4 — 12 de noviembre de 2026
+
+- Compilación de diagnóstico (sin cambios de producto).
+
+## 0.10.3 — 12 de noviembre de 2026
+
+- El verificador cuenta extractos, cifras de la pregunta y cifras de tres
+  dígitos.
+
+## 0.10.2 — 11 de noviembre de 2026
+
+- Verificador determinista de cifras y citas: una cifra que no está en las
+  fuentes obliga a reparar o abstenerse.
+
 ## 0.10.1 · 11 de noviembre de 2026
 
 Correcciones de la auditoría de frontend.

@@ -1,7 +1,7 @@
 # Motor local (modo autónomo)
 
-La app puede investigar **sin backend ni PC**: el teléfono habla directamente con
-DeepSeek. Este documento explica qué corre dónde y qué se pierde frente al modo PC.
+La app investiga **sin backend ni PC**: el teléfono habla directamente con
+DeepSeek. Este documento explica qué corre dónde y qué se guarda.
 
 ## Flujo
 
@@ -26,6 +26,9 @@ Todo el pipeline vive en `mobile/src/lib/engine/`:
 | `synth.ts` | prompts, streaming y saneamiento de citas |
 | `auditor.ts` | verificación de afirmaciones y seguimiento |
 | `orchestrator.ts` | pipeline completo, eventos y abstención |
+| `report.ts` | informes largos por secciones, con checkpoint |
+| `docs.ts` / `docs-core.ts` | preguntas sobre documentos indexados |
+| `config.ts` | modos, modelos, presupuestos y tiempos |
 | `storage.ts` | interfaz de almacenamiento (SQLite en la app) |
 | `policies.ts` | modos rápido / profundo / académico / noticias |
 
@@ -44,26 +47,26 @@ Todo el pipeline vive en `mobile/src/lib/engine/`:
 - Feedback 👍/👎 local.
 - Ajustes y clave (SecureStore).
 
-## Diferencias con el modo PC
+## Por qué no hay backend
 
-| | Directo | PC |
-|---|---|---|
-| PC encendida | No | Sí |
-| Clave | En el teléfono | En la PC |
-| Funciona fuera de casa | Sí, con internet | Solo con Tailscale/túnel |
-| Caché compartida entre dispositivos | No | Sí (servidor) |
-| Word | Generado en el teléfono | Generado en el backend |
-| Actualizar el motor | Recompilar el APK | Cambiar el backend |
-| Evals y depuración | En el teléfono | En Python |
+- La app no necesita un servidor para investigar: el pipeline completo corre en
+  el teléfono.
+- La clave nunca sale del dispositivo y no hay que abrir puertos ni túneles.
+- Un backend añadiría un modo de fallo nuevo (PC apagada, IP cambiada, red
+  doméstica) sin mejorar la calidad de las respuestas.
+- La carpeta `backend/` queda como referencia y para sus tests en Python, pero
+  la app no la consulta.
 
+## Informes largos y segundo plano
+
+- Cada sección cerrada se guarda en SQLite (tablas `reports` y
+  `report_sections`) antes de continuar.
+- Si Android mata la app, al volver a **Informe largo** se ofrece **Reanudar**
+  desde la última sección, sin repetir planificación ni búsqueda.
+- Un servicio en primer plano (`dataSync`) mantiene el informe escribiéndose con
+  la pantalla apagada, con notificación de progreso («Sección 4 de 24»).
 ## Coste
 
 Mismos precios de DeepSeek. El límite diario se controla localmente
 (`Ajustes → Límite de gasto diario`). El saldo real se consulta con
 `/user/balance` al probar la conexión.
-
-## Cuándo usar el modo PC
-
-- Si prefieres que la clave nunca esté en el teléfono.
-- Si quieres compartir caché entre dispositivos.
-- Si quieres actualizar prompts sin recompilar el APK.

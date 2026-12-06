@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api-error';
 import { saveResearch } from '@/lib/db';
 import {
   DeepSeekClient,
@@ -9,7 +9,8 @@ import {
 } from '@/lib/engine';
 import { localEngineStorage } from '@/lib/local-storage';
 import type { AppSettings } from '@/lib/settings';
-import { streamResearch, type SseEvent, type StreamHandle } from '@/lib/sse';
+import type { StreamHandle } from '@/lib/engine/deepseek';
+import type { EngineEvent } from '@/lib/engine/types';
 import type {
   ApiSource,
   AuditState,
@@ -150,7 +151,7 @@ export function useResearchStream({
     };
   }, []);
   const applyEvent = useCallback(
-    (event: SseEvent) => {
+    (event: EngineEvent) => {
       if (event.type !== 'delta') {
         flushText();
       }
@@ -250,7 +251,7 @@ export function useResearchStream({
 
     let finished = false;
 
-    const handleEvent = (event: SseEvent) => {
+    const handleEvent = (event: EngineEvent) => {
       if (!mountedRef.current) {
         return;
       }
@@ -268,13 +269,13 @@ export function useResearchStream({
       }
     };
 
-    if (settings.provider === 'direct') {
+    {
       const controller = new AbortController();
       const client = new DeepSeekClient(settings.deepseekKey);
-      runLocalResearch(
+      const promise = runLocalResearch(
         { question, mode, language },
         { client, dailyBudgetUsd: settings.dailyBudgetUsd, storage: localEngineStorage },
-        (event) => handleEvent(event as SseEvent),
+        (event) => handleEvent(event as EngineEvent),
         controller.signal,
       )
         .then(() => {
@@ -307,50 +308,12 @@ export function useResearchStream({
           }));
         });
 
-      handleRef.current = { abort: () => controller.abort() };
+      handleRef.current = { abort: () => controller.abort(), promise };
       return () => {
         controller.abort();
         handleRef.current = null;
       };
     }
-
-    const handle = streamResearch(
-      { settings, question, mode, language },
-      {
-        onEvent: handleEvent,
-        onError: (error) => {
-          if (mountedRef.current) {
-            setState((current) => ({ ...current, status: 'error', error }));
-          }
-        },
-        onClose: () => {
-          if (!mountedRef.current || finished) {
-            return;
-          }
-          setState((current) =>
-            current.status === 'streaming'
-              ? {
-                  ...current,
-                  status: 'error',
-                  error: new ApiError(
-                    'stream_closed',
-                    'La investigación se cortó antes de terminar. Puedes reintentarla.',
-                    0,
-                    true,
-                  ),
-                }
-              : current,
-          );
-        },
-      },
-    );
-
-    handleRef.current = handle;
-
-    return () => {
-      handle.abort();
-      handleRef.current = null;
-    };
   }, [
     runId,
     enabled,

@@ -20,7 +20,7 @@ import { FadeIn, Pulse } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { StageTimeline } from '@/components/stage-timeline';
 import { useResearchStream } from '@/hooks/use-research';
-import { sendFeedback, type ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api-error';
 import { saveLocalFeedback } from '@/lib/db';
 import { documentFromResult } from '@/lib/export';
 import { modeLabel } from '@/lib/format';
@@ -53,14 +53,6 @@ function describeError(
         message: es
           ? 'Tu cuenta de DeepSeek no tiene saldo para esta consulta. Recarga en platform.deepseek.com.'
           : 'Your DeepSeek account has no balance for this query. Top up at platform.deepseek.com.',
-        fixInSettings: true,
-      };
-    case 'unauthorized':
-      return {
-        title: es ? 'Token incorrecto' : 'Invalid token',
-        message: es
-          ? 'El backend rechazó X-Atalaya-Token. Cópialo de backend/.env.'
-          : 'The backend rejected X-Atalaya-Token. Copy it from backend/.env.',
         fixInSettings: true,
       };
     case 'rate_limited':
@@ -170,22 +162,12 @@ export default function ResearchScreen() {
     }
     setFeedbackSent(true);
     try {
-      if (settings.provider === 'direct') {
-        await saveLocalFeedback({
-          question,
-          rating,
-          mode,
-          confidence: stream.result.answer.confidence,
-        });
-      } else {
-        await sendFeedback(settings, {
-          question,
-          rating,
-          thread_id: stream.result.thread_id,
-          mode,
-          confidence: stream.result.answer.confidence,
-        });
-      }
+      await saveLocalFeedback({
+        question,
+        rating,
+        mode,
+        confidence: stream.result.answer.confidence,
+      });
     } catch {
       setFeedbackSent(false);
     }

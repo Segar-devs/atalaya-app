@@ -10,7 +10,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  exportAndShareDocx,
   exportAndSharePdf,
   shareFile,
   shareText,
@@ -83,12 +82,8 @@ export function ExportSheet({ visible, document, onClose }: ExportSheetProps) {
           : 'Editable in Word or Google Docs',
       run: () =>
         run('docx', async () => {
-          if (settings.provider === 'direct') {
-            const uri = await exportLocalDocx(document!);
-            await shareFile(uri, DOCX_MIME, 'Compartir Word');
-          } else {
-            await exportAndShareDocx(settings, document!);
-          }
+          const uri = await exportLocalDocx(document!);
+          await shareFile(uri, DOCX_MIME, 'Compartir Word');
         }),
     },
     {
@@ -210,13 +205,9 @@ export function ExportSheet({ visible, document, onClose }: ExportSheetProps) {
           </View>
 
           <AppText variant="caption" muted center>
-            {settings.provider === 'direct'
-              ? language === 'es'
-                ? 'El PDF y Word se generan en el teléfono, sin conexión al backend.'
-                : 'PDF and Word are generated on the phone, without the backend.'
-              : language === 'es'
-                ? 'El PDF se genera en el teléfono; Word, en el backend.'
-                : 'PDF is generated on the phone; Word on the backend.'}
+            {language === 'es'
+              ? 'El PDF y Word se generan en el teléfono, sin conexión a ningún servidor.'
+              : 'PDF and Word are generated on the phone, without any server.'}
           </AppText>
         </View>
       </View>

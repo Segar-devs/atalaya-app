@@ -15,11 +15,11 @@ Criterios duros del proyecto que una mejora no puede romper:
 1. La clave vive solo en `expo-secure-store`, nunca en el APK ni en Git.
 2. Sin evidencia no hay respuesta; las citas siempre resuelven.
 3. Las abstenciones no se cachean.
-4. El modo directo no depende de PC ni de backend.
+4. La app no depende de PC ni de backend (el modo PC se retiró en 0.11.0).
 5. Una acción primaria por pantalla, 48 dp, 4/8 de rejilla, un solo acento.
 6. Android es el único objetivo.
 
-Una mejora es **no viable** si exige backend obligatorio (rompe el punto 4), si
+Una mejora es **no viable** si exige un servidor obligatorio (rompe el punto 4), si
 imposibilita las citas verificables (rompe el 2), o si solo se puede hacer con
 una API que no existe en DeepSeek.
 

@@ -84,7 +84,7 @@ export default function DocumentsScreen() {
   );
 
   const atLimit = docs.length >= MAX_DOCUMENTS;
-  const engineReady = settings.provider === 'direct';
+  const engineReady = true;
   const canAttach = !atLimit && !attaching && indexReady && pdfAvailable();
   const canAsk =
     question.trim().length >= 3 &&
@@ -300,16 +300,6 @@ export default function DocumentsScreen() {
             ? 'Adjunta PDF o TXT y pregúntales. El texto se extrae y se indexa en este teléfono; no se sube a ningún servidor.'
             : 'Attach PDF or TXT files and ask them. Text is extracted and indexed on this phone; it is never uploaded.'}
         </AppText>
-
-        {!engineReady ? (
-          <Banner
-            tone="info"
-            title="Modo PC no disponible"
-            message="El módulo Documentos usa el motor directo. Cambia el proveedor en Ajustes para preguntar a tus archivos."
-            actionLabel="Ajustes"
-            onAction={() => router.push('/settings')}
-          />
-        ) : null}
 
         {engineReady && !settings.deepseekKey.trim() ? (
           <Banner

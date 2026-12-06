@@ -1,8 +1,9 @@
-# Contrato de API — Atalaya
+# Contrato de API — Atalaya (legado)
 
-> La app puede funcionar **sin backend** en modo directo (motor local contra
-> DeepSeek). Este contrato aplica al **modo PC**. Para el modo directo, ver
-> [`motor-local.md`](motor-local.md).
+> **No se usa desde 0.11.0.** La app es autónoma: el motor corre en el teléfono y
+> no consulta ningún servidor. Este documento se conserva como referencia del
+> backend FastAPI de `backend/`, que ya no forma parte del camino de la app.
+> Para el motor actual, ver [`motor-local.md`](motor-local.md).
 
 Todo lo que la app necesita saber. Si algo de aquí cambia, es una ruptura de contrato.
 

@@ -9,7 +9,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 
-import { ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api-error';
 import {
   startForegroundReport,
   stopForegroundReport,

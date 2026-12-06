@@ -96,10 +96,8 @@ Cambiar de firma: desinstalar antes (`adb uninstall com.atalaya.research`).
   uso personal; para Play Store haría falta un keystore propio o EAS.
 - **Solo arm64:** si `adb install` dice `INSTALL_FAILED_NO_MATCHING_ABIS`, recompilar
   con `-PreactNativeArchitectures=armeabi-v7a`.
-- **URL del backend:** el modo directo no la usa. Si cambias al modo PC, la URL se
-  configura en Ajustes.
-- **HTTP local:** `usesCleartextTraffic` está activo para el modo PC. El modo directo
-  usa HTTPS con DeepSeek.
+- **Sin backend:** la app habla solo con DeepSeek por HTTPS. No hay URL de servidor
+  que configurar ni tráfico HTTP en claro.
 - **Copia de compilación:** `C:\atalaya\mobile` es un espacio de build. El código
   fuente canónico sigue en `C:\Users\Direccion Ejecutiva\dev\atalaya\mobile`; el
   script lo sincroniza antes de compilar.

@@ -1,9 +1,12 @@
 # Auditoría del backend · 2 de noviembre de 2026
 
-Alcance: `backend/` (FastAPI + pipeline). El backend es **opcional** y la app ya
-no lo usa desde 0.8.0: investiga en directo con DeepSeek. Esta auditoría responde
-a dos preguntas: qué hay que arreglar si se conserva y qué merece la pena
-reutilizar sin cargar la app.
+> **Histórico.** El backend se retiró de la app en 0.11.0. Este documento sirve
+> como referencia de lo que había que arreglar y de lo que se reutilizó en el
+> motor del teléfono.
+
+Alcance: `backend/` (FastAPI + pipeline). La app ya no lo usa: investiga en
+directo con DeepSeek. Esta auditoría responde a dos preguntas: qué había que
+arreglar si se conserva y qué merece la pena reutilizar sin cargar la app.
 
 ## Estado
 

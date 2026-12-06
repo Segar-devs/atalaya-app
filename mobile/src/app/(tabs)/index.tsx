@@ -18,7 +18,7 @@ import { Screen } from '@/components/screen';
 import { StatusPill } from '@/components/status-pill';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { listResearches } from '@/lib/db';
-import { formatDate, modeLabel, trimText } from '@/lib/format';
+import { formatDate, modeLabel } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import type { Language, Mode, SavedResearch } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -61,7 +61,7 @@ const MODE_SUMMARY: Record<Language, Record<string, string>> = {
 export default function HomeScreen() {
   const theme = useTheme();
   const { settings } = useSettings();
-  const { config, error, loading, reload } = useAppConfig(settings);
+  const config = useAppConfig();
   const [question, setQuestion] = useState('');
   const [modeOverride, setModeOverride] = useState<Mode | null>(null);
   const [modeSheet, setModeSheet] = useState(false);
@@ -95,22 +95,10 @@ export default function HomeScreen() {
   }, [config, language]);
 
   const status = useMemo((): { tone: 'ok' | 'warn' | 'bad' | 'idle'; label: string } => {
-    if (settings.provider === 'direct') {
-      return settings.deepseekKey.trim()
-        ? { tone: 'ok', label: language === 'es' ? 'Clave guardada' : 'Key saved' }
-        : { tone: 'warn', label: language === 'es' ? 'Sin clave' : 'No key' };
-    }
-    if (!settings.token.trim()) {
-      return { tone: 'warn', label: language === 'es' ? 'Sin token' : 'No token' };
-    }
-    if (error) {
-      return { tone: 'bad', label: language === 'es' ? 'Sin conexión' : 'Offline' };
-    }
-    if (loading) {
-      return { tone: 'idle', label: language === 'es' ? 'Conectando…' : 'Connecting…' };
-    }
-    return { tone: 'ok', label: language === 'es' ? 'PC conectado' : 'PC connected' };
-  }, [settings, language, error, loading]);
+    return settings.deepseekKey.trim()
+      ? { tone: 'ok', label: language === 'es' ? 'Clave guardada' : 'Key saved' }
+      : { tone: 'warn', label: language === 'es' ? 'Sin clave' : 'No key' };
+  }, [settings, language]);
 
   const canSubmit = question.trim().length >= 3;
   const firstRun = recentsLoaded && recent.length === 0;
@@ -299,7 +287,7 @@ export default function HomeScreen() {
           </PressableScale>
         </FadeIn>
 
-        {settings.provider === 'direct' && !settings.deepseekKey.trim() ? (
+        {!settings.deepseekKey.trim() ? (
           <FadeIn delay={110}>
             <Banner
               tone="info"
@@ -313,34 +301,6 @@ export default function HomeScreen() {
               }
               actionLabel={language === 'es' ? 'Añadir clave' : 'Add key'}
               onAction={() => router.push('/settings')}
-            />
-          </FadeIn>
-        ) : null}
-
-        {settings.provider === 'backend' && !settings.token.trim() ? (
-          <FadeIn delay={110}>
-            <Banner
-              tone="info"
-              title={language === 'es' ? 'Falta el token del PC' : 'Missing PC token'}
-              message={
-                language === 'es'
-                  ? 'El backend exige la cabecera X-Atalaya-Token. Está en backend/.env.'
-                  : 'The backend requires the X-Atalaya-Token header. It lives in backend/.env.'
-              }
-              actionLabel="Ajustes"
-              onAction={() => router.push('/settings')}
-            />
-          </FadeIn>
-        ) : null}
-
-        {error ? (
-          <FadeIn delay={130}>
-            <Banner
-              tone="error"
-              title={language === 'es' ? 'No se pudo conectar con el PC' : 'Could not reach the PC'}
-              message={trimText(error, 160)}
-              actionLabel={loading ? '…' : language === 'es' ? 'Reintentar' : 'Retry'}
-              onAction={reload}
             />
           </FadeIn>
         ) : null}

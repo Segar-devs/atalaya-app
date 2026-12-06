@@ -14,7 +14,6 @@ import { Banner } from '@/components/banner';
 import { Button } from '@/components/button';
 import { Markdown } from '@/components/markdown';
 import { Screen } from '@/components/screen';
-import { getSource } from '@/lib/api';
 import { getSourceContent } from '@/lib/db';
 import { isProbablyPdf } from '@/lib/format';
 import { openExternal } from '@/lib/linking';
@@ -52,10 +51,7 @@ export default function SourceScreen() {
     let active = true;
     (async () => {
       try {
-        const document =
-          settings.provider === 'direct'
-            ? await getSourceContent(sourceId)
-            : await getSource(settings, sourceId);
+        const document = await getSourceContent(sourceId);
         if (!document) {
           throw new Error('El texto de la fuente ya no está disponible.');
         }
@@ -151,7 +147,7 @@ export default function SourceScreen() {
               message={
                 isDocFragment
                   ? 'El texto extraído se conserva unas 48 horas para poder abrir las citas. Vuelve a preguntar para recuperarlo.'
-                  : 'El backend guarda el contenido durante 24 horas. Puedes abrir la página original.'
+                  : 'El contenido se guardó en este teléfono al investigar. Puedes abrir la página original.'
               }
             />
             {isDocFragment ? null : (

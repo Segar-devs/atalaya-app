@@ -15,7 +15,7 @@ cd mobile
 npm run test:local
 ```
 
-39 comprobaciones sin red ni clave. Cubre:
+63 comprobaciones sin red ni clave. Cubre:
 
 - **Parser de Markdown**: títulos, párrafos multilínea, listas, citas, reglas,
   negrita, cursiva, código, enlaces y citas de dos cifras (`[12]`).
@@ -129,7 +129,7 @@ usuario; la validación de archivos sí se automatiza.
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb install -r mobile\builds\atalaya-0.5.0-arm64.apk
+& $adb install -r mobile\builds\atalaya-0.11.0-arm64.apk
 ```
 
 1. **Clave**: Atalaya → Ajustes → Motor → Directo → pegar → Guardar → Probar
@@ -161,7 +161,7 @@ la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
 
 ## Criterios de aceptación
 
-- [x] `test:local` en verde (48/48).
+- [x] `test:local` en verde (63/63).
 - [x] `eval:engine`: 0 citas sin resolver y todas las expectativas cumplidas.
 - [x] `eval:docs`: 9/9, 0 citas de documento sin resolver.
 - [x] `eval:report`: 10/10 en 10 páginas; 30 y 60 verificados completos
@@ -172,6 +172,13 @@ la capa 1) y comprobar que están `word/document.xml` y `word/styles.xml`.
   aviso de base de datos (FTS5 disponible).
 - [x] En 0.8.0: Inicio con el acceso a «Informe largo», Ajustes sin modo PC,
   Biblioteca con `FlatList` y la base migrada sin perder investigaciones.
+- [x] En 0.9.0: checkpoint de informes en SQLite y reanudación desde la última
+  sección (tablas `reports` y `report_sections`).
+- [x] En 0.10.0: servicio en primer plano con notificación de progreso; el
+  informe sigue con la pantalla apagada.
+- [x] En 0.10.1: correcciones de la auditoría de frontend (PDF con `fullText`
+  vacío, secciones duplicadas al reanudar, doble consulta en Biblioteca).
+- [x] En 0.11.0: retirado el modo PC de la app; sin tokens ni URL de servidor.
 - [ ] En el teléfono: adjuntar un PDF y preguntar en Documentos (requiere tocar
   el selector; HyperOS bloquea la inyección de eventos por USB).
 - [ ] En el teléfono: generar un informe de 10 páginas y exportarlo (requiere

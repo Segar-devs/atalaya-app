@@ -2,6 +2,11 @@
 
 **Arquitectura dirigida por contratos con verificación de evidencia.**
 
+> **Estado (0.11.0):** todo el motor corre en el teléfono. Este documento describe
+> el pipeline por contratos; la implementación viva está en
+> `mobile/src/lib/engine/`. La carpeta `backend/` es **legado**: se conserva como
+> referencia y para sus pruebas en Python, pero la app no la usa.
+
 Un pipeline de investigación no falla por el prompt: falla por las transiciones entre
 etapas. Aquí cada transición es un contrato tipado, y el sistema prefiere abstenerse
 antes que inventar.
@@ -100,7 +105,10 @@ con `finish_reason=length`. Por eso cada modo define `max_output_tokens`
 (3.500 en `quick`, 16.000 en `deep` y `academic`), y el orquestador trata un borrador
 vacío como abstención con motivo explícito, nunca como respuesta válida.
 
-## Eventos SSE
+## Eventos del motor
+
+El motor emite eventos tipados (EngineEvent) directamente a la UI, sin red.
+Los nombres se conservan por compatibilidad con la versión que usaba SSE:
 
 `stage` · `plan` · `sources` · `delta` · `thinking` · `reset` · `audit` · `done` · `error`
 
