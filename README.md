@@ -218,4 +218,4 @@ uv run ruff check .
 
 ## 🔗 Repositorio
 
-<https://github.com/Sebas580/atalaya-app>
+<https://github.com/Segar-devs/atalaya-app>
