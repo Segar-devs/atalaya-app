@@ -1,4 +1,4 @@
-﻿# Atalaya
+# Atalaya
 
 App Android de investigación web con **DeepSeek**. Planifica, busca, lee, redacta y
 **verifica con citas**; si no hay evidencia, se abstiene.
@@ -219,3 +219,9 @@ uv run ruff check .
 ## 🔗 Repositorio
 
 <https://github.com/Segar-devs/atalaya-app>
+
+---
+
+## 📄 Licencia
+
+MIT © 2026 Segar Devs. Consulta [LICENSE](LICENSE).
