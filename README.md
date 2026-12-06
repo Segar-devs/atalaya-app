@@ -1,5 +1,7 @@
 # Atalaya
 
+**[English](README.md)** · [Español](README.es.md)
+
 **AI-powered research app for Android.** It plans, searches, reads, writes and
 **verifies every claim against its sources** — and refuses to answer when there is
 no evidence.
@@ -103,8 +105,6 @@ cd mobile
 - No telemetry.
 
 ---
-
-[English](README.md) | [Español](README.es.md)
 
 ## License
 

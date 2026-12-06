@@ -1,5 +1,7 @@
 # Atalaya
 
+[English](README.md) · **Español**
+
 App Android de investigación web con **DeepSeek**. Planifica, busca, lee, redacta y
 **verifica con citas**; si no hay evidencia, se abstiene.
 
@@ -222,7 +224,6 @@ uv run ruff check .
 
 ---
 
-[English](README.md) | **Español**
 
 ## Licencia
 
